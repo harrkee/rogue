@@ -2,9 +2,9 @@ from functools import cached_property
 from typing import overload
 
 import numpy as np
+import numpy.typing as npt
 import scipy.signal
 from scipy.linalg import eigh_tridiagonal
-import numpy.typing as npt
 
 
 def get_envelope_wave(signal: npt.ArrayLike, percentile: float) -> npt.NDArray:
@@ -123,12 +123,9 @@ def anderson_solver(u: npt.NDArray) -> tuple[npt.NDArray, npt.NDArray]:
         List of eigenvalues, and the eigenvector matrix. Sorted in ascending order.
     """
     n = len(u)
-    dt = (n - 1) / n # TODO is this a bug in the original code? Why isn't this 1?
-    
-    vals, vecs = eigh_tridiagonal(
-        1/(dt**2)+u,
-        -0.5*np.ones(n-1)/(dt**2)
-    )
+    dt = (n - 1) / n  # TODO is this a bug in the original code? Why isn't this 1?
+
+    vals, vecs = eigh_tridiagonal(1 / (dt**2) + u, -0.5 * np.ones(n - 1) / (dt**2))
     idx = vals.argsort()
     return vals[idx], vecs[:, idx]
 
@@ -191,7 +188,7 @@ def min_eigenvalues_in_search_window(
     # for search_window=10: currentday-9, currentday-8, ... currentday
     for d in reversed(range(1, search_window + 1)):
         signal_in_window = envelope_wave[-(potential_window + d) : -d]
-        evals, _ = anderson_solver(-signal_in_window**2)
+        evals, _ = anderson_solver(-(signal_in_window**2))
         min_evals.append(np.min(evals))
 
     min_evals = np.asarray(min_evals)
@@ -207,7 +204,7 @@ def compute_warning_signal(
 ) -> float:
     """Compute rogue wave warning signal given a list of minimum eigenvalues."""
     gradient = np.gradient(np.abs(eigenvalues))
-    return len(gradient[gradient > threshold]) * np.max(gradient) 
+    return len(gradient[gradient > threshold]) * np.max(gradient)
 
 
 def real_time_simulation(
@@ -218,9 +215,7 @@ def real_time_simulation(
     filter_cutoff: float,
     threshold: float,
 ) -> tuple[npt.NDArray, npt.NDArray]:
-    """Calculate rogue wave warning indicator for a time series
-    
-    """
+    """Calculate rogue wave warning indicator for a time series"""
     x_data = np.asarray(x)
     time_data = np.asarray(time)
 

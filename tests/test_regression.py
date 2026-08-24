@@ -1,9 +1,11 @@
-import pytest
-import rogue
 from pathlib import Path
-import pandas as pd
-import numpy.typing as npt
+
 import numpy as np
+import numpy.typing as npt
+import pandas as pd
+import pytest
+
+import rogue
 
 SAMPLE_DATA_DIR = Path(__file__).parent.parent / "sample_data"
 REFERENCE_DIR = Path(__file__).parent / "references"
@@ -15,12 +17,14 @@ def vix_high_envelope_p95_reference():
     reference_file = REFERENCE_DIR / "VIX_History_16_2_26_ENVELOPE_p95.csv"
     return pd.read_csv(reference_file)
 
+
 @pytest.fixture(scope="module")
 def vix_high_anderson_L80_p95_reference() -> tuple[npt.NDArray, npt.NDArray]:
     """Reference eigenvals/vecs for the last day in blah blah"""
     eigvals = np.load(REFERENCE_DIR / "anderson_vals_L80_p95.npy")
     eigvecs = np.load(REFERENCE_DIR / "anderson_vecs_L80_p95.npy")
     return eigvals, eigvecs
+
 
 @pytest.fixture(scope="module")
 def vix_high():
@@ -31,6 +35,7 @@ def vix_high():
     vix_df.columns = ["DATE", "VIX"]
     return vix_df
 
+
 @pytest.fixture(scope="module")
 def vix_high_envelope_p95(vix_high: pd.DataFrame) -> npt.NDArray:
     """Compute the envelope wave of the vix high values."""
@@ -38,29 +43,25 @@ def vix_high_envelope_p95(vix_high: pd.DataFrame) -> npt.NDArray:
 
 
 def test_envelope_wave(
-    vix_high_envelope_p95: npt.NDArray,
-    vix_high_envelope_p95_reference: pd.DataFrame
+    vix_high_envelope_p95: npt.NDArray, vix_high_envelope_p95_reference: pd.DataFrame
 ):
     """Test the get_envelope_wave function against original implementation."""
     assert vix_high_envelope_p95 == pytest.approx(
         vix_high_envelope_p95_reference["FFT"]
     )
-    
-    
+
+
 def test_anderson(
     vix_high_envelope_p95: npt.NDArray,
-    vix_high_anderson_L80_p95_reference: tuple[npt.NDArray, npt.NDArray]
+    vix_high_anderson_L80_p95_reference: tuple[npt.NDArray, npt.NDArray],
 ):
     """Test the anderson_solver method against the original implementation."""
     exp_vals, exp_vecs = vix_high_anderson_L80_p95_reference
-    
-    vals, vecs = rogue.core.anderson_solver(
-        -vix_high_envelope_p95[-80:]**2
-    )
+
+    vals, vecs = rogue.core.anderson_solver(-(vix_high_envelope_p95[-80:] ** 2))
 
     # eigenvalues are sorted in reverse order in original code
     assert np.flip(vals) == pytest.approx(exp_vals)
-    
+
     # eigenvectors are real, and the sign doesn't matter
     assert np.abs(np.flip(vecs, 1)) == pytest.approx(np.abs(exp_vecs))
-    

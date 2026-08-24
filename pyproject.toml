@@ -9,5 +9,8 @@ dependencies = [
     "scikit-learn",
     "matplotlib",
     "seaborn",
-    "black"
+    "ruff"
 ]
+
+[tool.ruff]
+line-length = 88
