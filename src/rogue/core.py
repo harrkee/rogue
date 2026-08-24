@@ -1,15 +1,9 @@
-from collections import defaultdict
 from functools import cached_property
-from typing import Sequence, overload
+from typing import overload
 
-import pandas as pd
 import numpy as np
-from numpy.linalg import eig
-import scipy as sp
 import scipy.signal
-import seaborn as sns
-from sklearn.metrics import r2_score
-from dataclasses import dataclass
+from scipy.linalg import eigh_tridiagonal
 import numpy.typing as npt
 
 
@@ -52,7 +46,7 @@ def get_envelope_wave(signal: npt.ArrayLike, percentile: float) -> npt.NDArray:
 
 
 class SignalAnalyzer:
-    """Calculate properties of peaks in a time series.
+    """Helper class to calculate properties of peaks in a time series.
 
     Parameters
     ----------
@@ -118,8 +112,6 @@ class SignalAnalyzer:
 def anderson_solver(u: npt.NDArray) -> tuple[npt.NDArray, npt.NDArray]:
     """Solve the 1D stationary non-linear Schrodinger equation for a given potential.
 
-    Time axis is normalised so the step size is 1.
-
     Parameters
     ----------
     u
@@ -131,8 +123,11 @@ def anderson_solver(u: npt.NDArray) -> tuple[npt.NDArray, npt.NDArray]:
         List of eigenvalues, and the eigenvector matrix. Sorted in ascending order.
     """
     n = len(u)
-    vals, vecs = np.linalg.eigh(
-        -0.5 * (np.eye(n, k=1) - 2 * np.eye(n) + np.eye(n, k=-1)) + np.diag(u)
+    dt = (n - 1) / n # TODO is this a bug in the original code? Why isn't this 1?
+    
+    vals, vecs = eigh_tridiagonal(
+        1/(dt**2)+u,
+        -0.5*np.ones(n-1)/(dt**2)
     )
     idx = vals.argsort()
     return vals[idx], vecs[:, idx]
@@ -195,8 +190,8 @@ def min_eigenvalues_in_search_window(
     min_evals = []
     # for search_window=10: currentday-9, currentday-8, ... currentday
     for d in reversed(range(1, search_window + 1)):
-        signal_in_window = envelope_wave[-(potential_window + d) :]
-        evals, _ = anderson_solver(signal_in_window**2)
+        signal_in_window = envelope_wave[-(potential_window + d) : -d]
+        evals, _ = anderson_solver(-signal_in_window**2)
         min_evals.append(np.min(evals))
 
     min_evals = np.asarray(min_evals)
@@ -206,10 +201,13 @@ def min_eigenvalues_in_search_window(
     return min_evals
 
 
-class RealTimeSimulationResult:
-    """TODO"""
-
-    pass
+def compute_warning_signal(
+    eigenvalues: npt.NDArray,
+    threshold: float,
+) -> float:
+    """Compute rogue wave warning signal given a list of minimum eigenvalues."""
+    gradient = np.gradient(np.abs(eigenvalues))
+    return len(gradient[gradient > threshold]) * np.max(gradient) 
 
 
 def real_time_simulation(
@@ -218,24 +216,25 @@ def real_time_simulation(
     potential_window: int,
     search_window: int,
     filter_cutoff: float,
-) -> RealTimeSimulationResult:
+    threshold: float,
+) -> tuple[npt.NDArray, npt.NDArray]:
+    """Calculate rogue wave warning indicator for a time series
+    
+    """
     x_data = np.asarray(x)
     time_data = np.asarray(time)
 
-    peaks = defaultdict(list)
+    # keep track of the maximum eigenvalue gradient at each point in time
+    warning_signal = np.zeros_like(x_data)
 
     for t_idx in range(potential_window + search_window, len(time_data)):
-        evals, time_ = min_eigenvalues_in_search_window(
+        min_eigenvals, _ = min_eigenvalues_in_search_window(
             x_data[:t_idx],
             potential_window,
             search_window,
             filter_cutoff,
             time_data[:t_idx],
         )
-        eval_grad = np.gradient(np.abs(evals))
-        max_grad_idx = np.argmax(eval_grad)
+        warning_signal[t_idx] = compute_warning_signal(min_eigenvals, threshold)
 
-        # put them in a dict for now? TODO process this into some clean output
-        peaks[time_[max_grad_idx]].append(eval_grad[max_grad_idx])
-
-    return RealTimeSimulationResult()
+    return warning_signal, time_data
