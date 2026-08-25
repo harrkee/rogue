@@ -110,7 +110,7 @@ class SignalAnalyzer:
 
 
 def anderson_solver(u: npt.NDArray) -> tuple[npt.NDArray, npt.NDArray]:
-    """Solve the 1D stationary non-linear Schrodinger equation for a given potential.
+    """Solve the 1D stationary Schrodinger equation for a given potential.
 
     Parameters
     ----------
@@ -123,7 +123,10 @@ def anderson_solver(u: npt.NDArray) -> tuple[npt.NDArray, npt.NDArray]:
         List of eigenvalues, and the eigenvector matrix. Sorted in ascending order.
     """
     n = len(u)
-    dt = (n - 1) / n  # TODO is this a bug in the original code? Why isn't this 1?
+    dt = (n - 1) / (n - 1) # TODO is this a bug in the original code? Why isn't this 1?
+    # can we keep t in? (t[-1] - t[0])/(n-1)
+    # looking at new data sets where the step size won't be 1 by default, want to be able to change it
+    # should be n-1 on the bottom though for number of steps
 
     vals, vecs = eigh_tridiagonal(1 / (dt**2) + u, -0.5 * np.ones(n - 1) / (dt**2))
     idx = vals.argsort()
@@ -188,7 +191,7 @@ def min_eigenvalues_in_search_window(
     # for search_window=10: currentday-9, currentday-8, ... currentday
     for d in reversed(range(1, search_window + 1)):
         signal_in_window = envelope_wave[-(potential_window + d) : -d]
-        evals, _ = anderson_solver(-(signal_in_window**2))
+        evals, _ = anderson_solver(-np.abs(signal_in_window)**2) #VIX isn't negative but leave abs in, needs to be there in general and series with -ve values could be used (term is |psi|^2psi)
         min_evals.append(np.min(evals))
 
     min_evals = np.asarray(min_evals)
