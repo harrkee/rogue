@@ -45,77 +45,16 @@ def get_envelope_wave(signal: npt.ArrayLike, percentile: float) -> npt.NDArray:
     return np.abs(scipy.signal.hilbert(filtered_signal)[n:])
 
 
-class SignalAnalyzer:
-    """Helper class to calculate properties of peaks in a time series.
 
-    Parameters
-    ----------
-    signal
-
-    threshold
-
-    """
-
-    def __init__(self, signal: npt.ArrayLike, threshold: float):
-        self.signal = signal
-        self.threshold = threshold
-
-        # Find the significant wave height of the VIX based on all values passed
-        # Wave height is the vertical distance from trough to crest (only if average surface elevation is crossed)
-        # Peak prominence is how much a wave rises above the surrounding area
-        # - The minimal amount one would need to descend from a peak before being able to ascend a higher peak
-
-        # find the peaks and their properties for the cleaned and raw data
-        self.all_peaks, self.properties = scipy.signal.find_peaks(
-            self.signal, height=0, threshold=0, prominence=0
-        )
-
-    @cached_property
-    def sorted_heights(self) -> npt.NDArray:
-        # Sort prominences so top third can be found
-        heights = self.properties["prominences"].copy()
-        heights.sort()
-        return heights
-
-    @property
-    def mean_prominence(self) -> float:
-        return self.sorted_heights.mean()
-
-    @cached_property
-    def significant_wave_height(self) -> float:
-        # Take the average of the top third (approx) of wave heights
-        return sum(self.sorted_heights[-int(len(self.sorted_heights) / 3) :]) / int(
-            len(self.sorted_heights) / 3
-        )
-
-    @cached_property
-    def peaks(self) -> npt.NDArray:
-        # Rouge waves must be greater than 2x or 2.5x the swh
-        return self.all_peaks[
-            self.properties["prominences"]
-            > self.threshold * self.significant_wave_height
-        ]
-
-    @cached_property
-    def peak_heights(self) -> npt.NDArray:
-        return self.properties["prominences"][
-            self.properties["prominences"]
-            > self.threshold * self.significant_wave_height
-        ]
-
-    @property
-    def min_peaks(self) -> float:
-        # Find the minimum distance between peaks
-        return min(np.diff(self.peaks))
-
-
-def anderson_solver(u: npt.NDArray) -> tuple[npt.NDArray, npt.NDArray]:
+def anderson_solver(u: npt.NDArray, dt: float = 1) -> tuple[npt.NDArray, npt.NDArray]:
     """Solve the 1D stationary Schrodinger equation for a given potential.
 
     Parameters
     ----------
     u
         Potential.
+    dt
+        Time step.
 
     Returns
     -------
@@ -123,11 +62,6 @@ def anderson_solver(u: npt.NDArray) -> tuple[npt.NDArray, npt.NDArray]:
         List of eigenvalues, and the eigenvector matrix. Sorted in ascending order.
     """
     n = len(u)
-    dt = (n - 1) / (n - 1) # TODO is this a bug in the original code? Why isn't this 1?
-    # can we keep t in? (t[-1] - t[0])/(n-1)
-    # looking at new data sets where the step size won't be 1 by default, want to be able to change it
-    # should be n-1 on the bottom though for number of steps
-
     vals, vecs = eigh_tridiagonal(1 / (dt**2) + u, -0.5 * np.ones(n - 1) / (dt**2))
     idx = vals.argsort()
     return vals[idx], vecs[:, idx]
@@ -191,7 +125,8 @@ def min_eigenvalues_in_search_window(
     # for search_window=10: currentday-9, currentday-8, ... currentday
     for d in reversed(range(1, search_window + 1)):
         signal_in_window = envelope_wave[-(potential_window + d) : -d]
-        evals, _ = anderson_solver(-np.abs(signal_in_window)**2) #VIX isn't negative but leave abs in, needs to be there in general and series with -ve values could be used (term is |psi|^2psi)
+        #VIX isn't negative but leave abs in, needs to be there in general and series with -ve values could be used (term is |psi|^2psi)
+        evals, _ = anderson_solver(-np.abs(signal_in_window)**2) 
         min_evals.append(np.min(evals))
 
     min_evals = np.asarray(min_evals)
@@ -221,8 +156,6 @@ def real_time_simulation(
     """Calculate rogue wave warning indicator for a time series"""
     x_data = np.asarray(x)
     time_data = np.asarray(time)
-
-    # keep track of the maximum eigenvalue gradient at each point in time
     warning_signal = np.zeros_like(x_data)
 
     for t_idx in range(potential_window + search_window, len(time_data)):
