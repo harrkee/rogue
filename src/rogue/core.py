@@ -169,3 +169,40 @@ def real_time_simulation(
         warning_signal[t_idx] = compute_warning_signal(min_eigenvals, threshold)
 
     return warning_signal, time_data
+
+def min_eigenvalues_ex_post(
+    x: npt.ArrayLike,
+    potential_window: int,
+    time: npt.ArrayLike | None = None,
+) -> tuple[npt.NDArray, npt.NDArray] | npt.NDArray:
+    """Calculate the minimum eigenvalues for a pre-processed envelope wave
+
+    Parameters
+    ----------
+    x
+        Envelope wave time series data
+    potential_window
+        Length of data from which to extract the potential. Counts backwards from most recent data point.
+    time
+        Optional sequence of time stamps corresponding to the input time series. If defined, a
+        truncated sequence is returned showing the dates corresponding to the output eigenvalues.
+
+    Returns
+    -------
+        Array with minimum eigenvalues for each day.
+    """
+    x_data = np.asarray(x)
+    if time is not None and len(time_data := np.asarray(time)) != len(x_data):
+        raise ValueError("x and time must have the same length")
+    min_evals = []
+    for t_idx in range(potential_window-1, len(x_data)):
+
+        evals, _ = anderson_solver(-np.abs(x_data[t_idx-(potential_window-1):t_idx+1])**2) 
+        min_evals.append(np.min(evals))
+
+    min_evals = np.asarray(min_evals)
+    gradient = np.gradient(abs(min_evals))
+
+    if time is not None:
+        return min_evals, gradient, time_data[potential_window:]
+    return min_evals, gradient

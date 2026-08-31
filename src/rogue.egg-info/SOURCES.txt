@@ -1,0 +1,11 @@
+README.md
+pyproject.toml
+src/rogue/__init__.py
+src/rogue/analysis.py
+src/rogue/core.py
+src/rogue.egg-info/PKG-INFO
+src/rogue.egg-info/SOURCES.txt
+src/rogue.egg-info/dependency_links.txt
+src/rogue.egg-info/requires.txt
+src/rogue.egg-info/top_level.txt
+tests/test_regression.py
