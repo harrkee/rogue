@@ -1,13 +1,13 @@
+from collections.abc import Sequence
+from datetime import datetime, timedelta
 from functools import cached_property
-from typing import Sequence, TypeVar, overload, Generic
-import pandas as pd
+from typing import overload
+
 import numpy as np
 import numpy.typing as npt
+import pandas as pd
 import scipy.signal
 import scipy.stats
-from scipy.linalg import eigh_tridiagonal
-from datetime import datetime, timedelta
-
 
 # TODO typing is a bit crazy, pandas Series are annoying. Can we improve?
 NumArray1D = (
@@ -142,19 +142,39 @@ class SignalAnalyzer:
     def kurtosis(self):
         return scipy.stats.kurtosis(self.signal, axis=0)
     
+    
     def time_until_next_peak(self, threshold: float) -> np.ndarray[tuple[int], np.dtype[np.int64]]:
         """Time until next peak above a given threshold for each step in the time series.
         
-        TODO: returned in index units only, can we do real time?
+        Returns zero on the day of a peak.
+        
+        TODO: returned in index units only (so it assumed each step is equal in size?), can we do real time?
         """
         peak_indices = self.get_peaks(threshold=threshold, index=True)
+        
+        # add a ficticious peak at position -1 to start measuring from
+        peak_indices = np.insert(peak_indices, 0, -1)
         return np.concatenate([
-            np.arange(peak_indices[0], 0, -1),
-            *[
-                np.arange(peak_indices[n] - peak_indices[n-1], 0, -1) 
-                for n in np.arange(1, len(peak_indices))
-            ]
+            np.arange(peak_indices[n] - peak_indices[n-1] - 1, -1, -1)
+            for n in range(1, len(peak_indices))
         ])
         
-    def time_since_last_peak(self, threshold: float):
-        pass
+        
+    def time_since_last_peak(self, threshold: float) -> np.ndarray[tuple[int], np.dtype[np.int64]]:
+        """Time since last peak above a given threshold for each step in the time series.
+        
+        Returns zero on the day of a peak.
+        
+        TODO: returned in index units only (so it assumed each step is equal in size?), can we do real time?
+        """
+        peak_indices = self.get_peaks(threshold=threshold, index=True)
+        
+        # add a ficticious peak at position n so we measure up to the last time step
+        peak_indices = np.append(peak_indices, len(self.signal))
+        tslp = np.concatenate([
+            np.arange(0, peak_indices[n] - peak_indices[n-1])
+            for n in range(1, len(peak_indices))
+        ])
+        
+        # pad the start with zeroes
+        return np.insert(tslp, 0, np.zeros(peak_indices[0]))

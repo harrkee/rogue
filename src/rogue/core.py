@@ -1,4 +1,3 @@
-from functools import cached_property
 from typing import overload
 
 import numpy as np
@@ -170,11 +169,27 @@ def real_time_simulation(
 
     return warning_signal, time_data
 
+@overload
+def min_eigenvalues_ex_post(
+    x: npt.ArrayLike,
+    potential_window: int,
+    time: npt.ArrayLike,
+) -> tuple[npt.NDArray, npt.NDArray, npt.NDArray]:
+    ...
+
+@overload
+def min_eigenvalues_ex_post(
+    x: npt.ArrayLike,
+    potential_window: int,
+    time: None = None,
+) -> tuple[npt.NDArray, npt.NDArray]:
+    ...
+
 def min_eigenvalues_ex_post(
     x: npt.ArrayLike,
     potential_window: int,
     time: npt.ArrayLike | None = None,
-) -> tuple[npt.NDArray, npt.NDArray] | npt.NDArray:
+) -> tuple[npt.NDArray, npt.NDArray, npt.NDArray] | tuple[npt.NDArray, npt.NDArray]:
     """Calculate the minimum eigenvalues for a pre-processed envelope wave
 
     Parameters
@@ -194,9 +209,9 @@ def min_eigenvalues_ex_post(
     x_data = np.asarray(x)
     if time is not None and len(time_data := np.asarray(time)) != len(x_data):
         raise ValueError("x and time must have the same length")
+    
     min_evals = []
     for t_idx in range(potential_window-1, len(x_data)):
-
         evals, _ = anderson_solver(-np.abs(x_data[t_idx-(potential_window-1):t_idx+1])**2) 
         min_evals.append(np.min(evals))
 
@@ -204,5 +219,5 @@ def min_eigenvalues_ex_post(
     gradient = np.gradient(abs(min_evals))
 
     if time is not None:
-        return min_evals, gradient, time_data[potential_window:]
+        return min_evals, gradient, time_data[potential_window:] #TODO does this timing match up right? -1?
     return min_evals, gradient
