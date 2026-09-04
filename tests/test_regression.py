@@ -58,7 +58,10 @@ def test_anderson(
     """Test the anderson_solver method against the original implementation."""
     exp_vals, exp_vecs = vix_high_anderson_L80_p95_reference
 
-    vals, vecs = rogue.core.anderson_solver(-(vix_high_envelope_p95[-80:] ** 2))
+    # account for a bug in the original code where the time step was set to (n-1)/n
+    dt = 79/80
+
+    vals, vecs = rogue.core.anderson_solver(-(vix_high_envelope_p95[-80:] ** 2), dt)
 
     # eigenvalues are sorted in reverse order in original code
     assert np.flip(vals) == pytest.approx(exp_vals)
