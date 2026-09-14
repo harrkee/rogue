@@ -44,8 +44,9 @@ def get_envelope_wave(signal: npt.ArrayLike, percentile: float) -> npt.NDArray:
     return np.abs(scipy.signal.hilbert(filtered_signal)[n:])
 
 
-
-def anderson_solver(u: npt.NDArray, dt: float = 1) -> tuple[npt.NDArray, npt.NDArray]:
+def anderson_solver(
+    u: npt.NDArray, dt: float = 1
+) -> tuple[npt.NDArray, npt.NDArray]:
     """Solve the 1D stationary Schrodinger equation for a given potential.
 
     Parameters
@@ -61,7 +62,9 @@ def anderson_solver(u: npt.NDArray, dt: float = 1) -> tuple[npt.NDArray, npt.NDA
         List of eigenvalues, and the eigenvector matrix. Sorted in ascending order.
     """
     n = len(u)
-    vals, vecs = eigh_tridiagonal(1 / (dt**2) + u, -0.5 * np.ones(n - 1) / (dt**2))
+    vals, vecs = eigh_tridiagonal(
+        1 / (dt**2) + u, -0.5 * np.ones(n - 1) / (dt**2)
+    )
     idx = vals.argsort()
     return vals[idx], vecs[:, idx]
 
@@ -124,8 +127,8 @@ def min_eigenvalues_in_search_window(
     # for search_window=10: currentday-9, currentday-8, ... currentday
     for d in reversed(range(1, search_window + 1)):
         signal_in_window = envelope_wave[-(potential_window + d) : -d]
-        #VIX isn't negative but leave abs in, needs to be there in general and series with -ve values could be used (term is |psi|^2psi)
-        evals, _ = anderson_solver(-np.abs(signal_in_window)**2) 
+        # VIX isn't negative but leave abs in, needs to be there in general and series with -ve values could be used (term is |psi|^2psi)
+        evals, _ = anderson_solver(-(np.abs(signal_in_window) ** 2))
         min_evals.append(np.min(evals))
 
     min_evals = np.asarray(min_evals)
@@ -169,27 +172,31 @@ def real_time_simulation(
 
     return warning_signal, time_data
 
+
 @overload
 def min_eigenvalues_ex_post(
     x: npt.ArrayLike,
     potential_window: int,
     time: npt.ArrayLike,
-) -> tuple[npt.NDArray, npt.NDArray, npt.NDArray]:
-    ...
+) -> tuple[npt.NDArray, npt.NDArray, npt.NDArray]: ...
+
 
 @overload
 def min_eigenvalues_ex_post(
     x: npt.ArrayLike,
     potential_window: int,
     time: None = None,
-) -> tuple[npt.NDArray, npt.NDArray]:
-    ...
+) -> tuple[npt.NDArray, npt.NDArray]: ...
+
 
 def min_eigenvalues_ex_post(
     x: npt.ArrayLike,
     potential_window: int,
     time: npt.ArrayLike | None = None,
-) -> tuple[npt.NDArray, npt.NDArray, npt.NDArray] | tuple[npt.NDArray, npt.NDArray]:
+) -> (
+    tuple[npt.NDArray, npt.NDArray, npt.NDArray]
+    | tuple[npt.NDArray, npt.NDArray]
+):
     """Calculate the minimum eigenvalues for a pre-processed envelope wave
 
     Parameters
@@ -209,15 +216,21 @@ def min_eigenvalues_ex_post(
     x_data = np.asarray(x)
     if time is not None and len(time_data := np.asarray(time)) != len(x_data):
         raise ValueError("x and time must have the same length")
-    
+
     min_evals = []
-    for t_idx in range(potential_window-1, len(x_data)):
-        evals, _ = anderson_solver(-np.abs(x_data[t_idx-(potential_window-1):t_idx+1])**2) 
+    for t_idx in range(potential_window - 1, len(x_data)):
+        evals, _ = anderson_solver(
+            -(np.abs(x_data[t_idx - (potential_window - 1) : t_idx + 1]) ** 2)
+        )
         min_evals.append(np.min(evals))
 
     min_evals = np.asarray(min_evals)
     gradient = np.gradient(abs(min_evals))
 
     if time is not None:
-        return min_evals, gradient, time_data[potential_window:] #TODO does this timing match up right? -1?
+        return (
+            min_evals,
+            gradient,
+            time_data[potential_window:],
+        )  # TODO does this timing match up right? -1?
     return min_evals, gradient

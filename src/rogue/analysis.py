@@ -4,22 +4,16 @@ from functools import cached_property
 from typing import overload
 
 import numpy as np
-import numpy.typing as npt
 import pandas as pd
 import scipy.signal
 import scipy.stats
 
-# TODO typing is a bit crazy, pandas Series are annoying. Can we improve?
-NumArray1D = (
-    Sequence[float | int] 
-    | np.ndarray[tuple[int], np.dtype[np.float64 | np.int64]] 
-    | pd.Series
-)
-TimeArray1D = (
-    Sequence[float | int | np.datetime64 | datetime] 
-    | np.ndarray[tuple[int], np.dtype[np.float64 | np.int64 | np.datetime64]] 
-    | pd.Series
-)
+NumArray1D = np.ndarray[tuple[int], np.dtype[np.float64 | np.int64]]
+FloatArray1D = np.ndarray[tuple[int], np.dtype[np.float64]]
+IntArray1D = np.ndarray[tuple[int], np.dtype[np.int64]]
+TimeArray1D = np.ndarray[
+    tuple[int], np.dtype[np.float64 | np.int64 | np.datetime64]
+]
 
 
 class SignalAnalyzer:
@@ -29,17 +23,26 @@ class SignalAnalyzer:
     ----------
     signal
 
-    threshold
-    
     time
         Optional time stamps corresponding to the signal. If None, integer timestamps are
-        used from [0,N) where N=len(signal).
+        used from [0,N) where N=len(signal). Assumes that these timestamps are evenly spaced.
 
     """
 
-    def __init__(self, signal: NumArray1D, time: TimeArray1D | None = None):        
+    def __init__(
+        self,
+        signal: NumArray1D | Sequence[float | int] | pd.Series,
+        time: TimeArray1D
+        | Sequence[float | int | np.datetime64 | datetime]
+        | pd.Series
+        | None = None,
+    ):
         self.signal = np.asarray(signal)
-        self.time = np.asarray(time) if time is not None else np.arange(len(self.signal))
+        self.time = (
+            np.asarray(time)
+            if time is not None
+            else np.arange(len(self.signal), dtype=np.int64)
+        )
 
         if len(self.time) != len(self.signal):
             raise ValueError("signal and time must be the same length")
@@ -47,12 +50,12 @@ class SignalAnalyzer:
         self._all_peaks_idx, self.properties = scipy.signal.find_peaks(
             self.signal, height=0, threshold=0, prominence=0
         )
-        
+
         # all_peaks contains user-provided time stamps, _all_peaks_idx uses arr indices
         self.all_peaks = self.time[self._all_peaks_idx]
 
     @cached_property
-    def sorted_heights(self) -> npt.NDArray:
+    def sorted_heights(self) -> NumArray1D:
         """Peak prominences sorted in ascending order."""
         # Sort prominences so top third can be found
         heights = self.properties["prominences"].copy()
@@ -66,23 +69,32 @@ class SignalAnalyzer:
     @cached_property
     def significant_wave_height(self) -> float:
         """The significant wave height of the signal.
-        
+
         Computes the average of the top third largest wave heights.
         """
-        return np.mean(self.sorted_heights[-(len(self.sorted_heights) // 3):])
+        return np.mean(self.sorted_heights[-(len(self.sorted_heights) // 3) :])
 
+    @overload
+    def get_peaks(self, threshold: float, index: bool = True) -> IntArray1D:
+        pass
 
-    def get_peaks(self, threshold: float, index: bool = True) -> npt.NDArray:
+    @overload
+    def get_peaks(self, threshold: float, index: bool = False) -> TimeArray1D:
+        pass
+
+    def get_peaks(
+        self, threshold: float, index: bool = True
+    ) -> IntArray1D | TimeArray1D:
         """Get positions of peaks that exceed a given threshold.
-        
+
         Parameters
         ----------
         threshold
             Threshold for peaks in units of the significant wave height.
         index
             If True, return the peak positions as indices in the time series. If False (default),
-            returns positions using the time stamps given in the input time array.  
-        
+            returns positions using the time stamps given in the input time array.
+
         Returns
         -------
         npt.NDArray
@@ -94,14 +106,14 @@ class SignalAnalyzer:
             > threshold * self.significant_wave_height
         ]
 
-    def get_peak_heights(self, threshold: float) -> npt.NDArray:
+    def get_peak_heights(self, threshold: float) -> NumArray1D:
         """Get the heights of all peaks that exceed a given threshold.
-        
+
         Parameters
         ----------
         threshold
             Threshold for peaks in units of the significant wave height.
-            
+
         Returns
         -------
         npt.NDArray
@@ -115,21 +127,25 @@ class SignalAnalyzer:
     @overload
     def min_distance(self, threshold: float, index: bool = True) -> int:
         pass
-    
+
     @overload
-    def min_distance(self, threshold: float, index: bool = False) -> float | np.timedelta64 | timedelta:
+    def min_distance(
+        self, threshold: float, index: bool = False
+    ) -> float | np.timedelta64 | timedelta:
         pass
 
-    def min_distance(self, threshold: float, index: bool = True) ->  int | float | np.timedelta64 | timedelta:
+    def min_distance(
+        self, threshold: float, index: bool = True
+    ) -> int | float | np.timedelta64 | timedelta:
         """Return the minimum distance between peaks above a given threshold.
-        
+
         Parameters
         ----------
         threshold
             Threshold for peaks in units of the significant wave height.
         index
             If True, return the minimum distance in array indices. If False (default),
-            returns the distance in units of the time stamps given in the input time array. 
+            returns the distance in units of the time stamps given in the input time array.
         Returns
         -------
         """
@@ -138,43 +154,60 @@ class SignalAnalyzer:
 
     def skewness(self):
         return scipy.stats.skew(self.signal, axis=0)
-    
+
     def kurtosis(self):
         return scipy.stats.kurtosis(self.signal, axis=0)
-    
-    
-    def time_until_next_peak(self, threshold: float) -> np.ndarray[tuple[int], np.dtype[np.int64]]:
+
+    def time_until_next_peak(self, threshold: float) -> IntArray1D:
         """Time until next peak above a given threshold for each step in the time series.
-        
+
         Returns zero on the day of a peak.
-        
-        TODO: returned in index units only (so it assumed each step is equal in size?), can we do real time?
         """
         peak_indices = self.get_peaks(threshold=threshold, index=True)
-        
-        # add a ficticious peak at position -1 to start measuring from
-        peak_indices = np.insert(peak_indices, 0, -1)
-        return np.concatenate([
-            np.arange(peak_indices[n] - peak_indices[n-1] - 1, -1, -1)
-            for n in range(1, len(peak_indices))
-        ])
-        
-        
-    def time_since_last_peak(self, threshold: float) -> np.ndarray[tuple[int], np.dtype[np.int64]]:
+        return self.time_until(peak_indices)
+
+    def time_since_last_peak(self, threshold: float) -> IntArray1D:
         """Time since last peak above a given threshold for each step in the time series.
-        
+
         Returns zero on the day of a peak.
-        
-        TODO: returned in index units only (so it assumed each step is equal in size?), can we do real time?
+
         """
         peak_indices = self.get_peaks(threshold=threshold, index=True)
-        
-        # add a ficticious peak at position n so we measure up to the last time step
-        peak_indices = np.append(peak_indices, len(self.signal))
-        tslp = np.concatenate([
-            np.arange(0, peak_indices[n] - peak_indices[n-1])
-            for n in range(1, len(peak_indices))
-        ])
-        
+        return self.time_since(peak_indices)
+
+    def time_until(self, events: IntArray1D | Sequence[int]) -> IntArray1D:
+        """Time until the next of a given list of events, for each point in the time series.
+
+        Parameters
+        ----------
+        events
+            Indices of events in the time series.
+        """
+        # add a ficticious event at position -1 to start measuring from
+        event_indices = np.insert(events, 0, -1)
+        return np.concatenate(
+            [
+                np.arange(event_indices[n] - event_indices[n - 1] - 1, -1, -1)
+                for n in range(1, len(event_indices))
+            ]
+        )
+
+    def time_since(self, events: IntArray1D | Sequence[int]) -> IntArray1D:
+        """Time since the last of a given list of events, for each point in the time series.
+
+        Parameters
+        ----------
+        events
+            Indices of events in the time series.
+        """
+        # add a ficticious event at position n so we measure up to the last time step
+        event_indices = np.append(events, len(self.signal))
+        tsle = np.concatenate(
+            [
+                np.arange(0, event_indices[n] - event_indices[n - 1])
+                for n in range(1, len(event_indices))
+            ]
+        )
+
         # pad the start with zeroes
-        return np.insert(tslp, 0, np.zeros(peak_indices[0]))
+        return np.insert(tsle, 0, np.zeros(event_indices[0]))

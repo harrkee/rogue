@@ -43,7 +43,8 @@ def vix_high_envelope_p95(vix_high: pd.DataFrame) -> npt.NDArray:
 
 
 def test_envelope_wave(
-    vix_high_envelope_p95: npt.NDArray, vix_high_envelope_p95_reference: pd.DataFrame
+    vix_high_envelope_p95: npt.NDArray,
+    vix_high_envelope_p95_reference: pd.DataFrame,
 ):
     """Test the get_envelope_wave function against original implementation."""
     assert vix_high_envelope_p95 == pytest.approx(
@@ -59,9 +60,11 @@ def test_anderson(
     exp_vals, exp_vecs = vix_high_anderson_L80_p95_reference
 
     # account for a bug in the original code where the time step was set to (n-1)/n
-    dt = 79/80
+    dt = 79 / 80
 
-    vals, vecs = rogue.core.anderson_solver(-(vix_high_envelope_p95[-80:] ** 2), dt)
+    vals, vecs = rogue.core.anderson_solver(
+        -(vix_high_envelope_p95[-80:] ** 2), dt
+    )
 
     # eigenvalues are sorted in reverse order in original code
     assert np.flip(vals) == pytest.approx(exp_vals)

@@ -6,11 +6,11 @@ dependencies = [
     "pandas",
     "numpy",
     "scipy",
-    "scikit-learn",
     "matplotlib",
-    "seaborn",
-    "ruff"
+    "ruff",
+    "plotly",
+    "pre-commit",
 ]
 
 [tool.ruff]
-line-length = 88
+line-length = 80
