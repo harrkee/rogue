@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 from collections.abc import Sequence
 from datetime import datetime, timedelta
 from functools import cached_property
@@ -8,6 +10,8 @@ import pandas as pd
 import scipy.signal
 import scipy.stats
 
+from . import core
+
 NumArray1D = np.ndarray[tuple[int], np.dtype[np.float64 | np.int64]]
 FloatArray1D = np.ndarray[tuple[int], np.dtype[np.float64]]
 IntArray1D = np.ndarray[tuple[int], np.dtype[np.int64]]
@@ -16,7 +20,7 @@ TimeArray1D = np.ndarray[
 ]
 
 
-class SignalAnalyzer:
+class TimeSeries:
     """Helper class to calculate properties of peaks in a time series.
 
     Parameters
@@ -36,6 +40,7 @@ class SignalAnalyzer:
         | Sequence[float | int | np.datetime64 | datetime]
         | pd.Series
         | None = None,
+        name: str = "Signal",
     ):
         self.signal = np.asarray(signal)
         self.time = (
@@ -43,6 +48,7 @@ class SignalAnalyzer:
             if time is not None
             else np.arange(len(self.signal), dtype=np.int64)
         )
+        self.name = name
 
         if len(self.time) != len(self.signal):
             raise ValueError("signal and time must be the same length")
@@ -211,3 +217,32 @@ class SignalAnalyzer:
 
         # pad the start with zeroes
         return np.insert(tsle, 0, np.zeros(event_indices[0]))
+
+    def get_envelope_wave(
+        self, percentile: float, name: str | None = None
+    ) -> TimeSeries:
+        """Compute the envelope wave and return as a new TimeSeries.
+
+        First smooths the data by performing a fast fourier transform of the
+        signal and discarding any small components. Then uses a Hilbert transorm
+        and takes the absolute value to compute the envelope wave.
+
+        Parameters
+        -----------
+        percentile:
+            Percentile below which low amplitude components of the input signal
+            are removed in frequency space.
+
+        Returns:
+        ---------
+        TimeSeries
+            The envelope wave of the signal.
+        """
+        envelope_signal = core.get_envelope_wave(
+            signal=self.signal, percentile=percentile
+        )
+        return TimeSeries(
+            signal=envelope_signal,
+            time=self.time,
+            name=f"{self.name}_env_{percentile}%" if name is None else name,
+        )

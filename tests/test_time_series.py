@@ -19,7 +19,7 @@ def test_significant_wave_height(
     signal_fixture: str, expected: float, request: pytest.FixtureRequest
 ):
     _, y = request.getfixturevalue(signal_fixture)
-    sa = rogue.analysis.SignalAnalyzer(y)
+    sa = rogue.TimeSeries(y)
     assert sa.significant_wave_height == expected
 
 
@@ -37,7 +37,7 @@ def test_get_peaks(
     request: pytest.FixtureRequest,
 ):
     x, y = request.getfixturevalue(signal_fixture)
-    signal_analyzer = rogue.analysis.SignalAnalyzer(y, time=x)
+    signal_analyzer = rogue.TimeSeries(y, time=x)
     assert all(signal_analyzer.get_peaks(0, index) == expected)
 
 
@@ -79,7 +79,7 @@ def test_time_since_last_peak(
     signal_fixture: str, expected: list, request: pytest.FixtureRequest
 ):
     _, y = request.getfixturevalue(signal_fixture)
-    signal_analyzer = rogue.analysis.SignalAnalyzer(y)
+    signal_analyzer = rogue.TimeSeries(y)
     assert all(signal_analyzer.time_since_last_peak(0) == expected)
 
 
@@ -96,5 +96,5 @@ def test_time_until_last_peak(
     signal_fixture: str, expected: list, request: pytest.FixtureRequest
 ):
     _, y = request.getfixturevalue(signal_fixture)
-    signal_analyzer = rogue.analysis.SignalAnalyzer(y)
+    signal_analyzer = rogue.TimeSeries(y)
     assert all(signal_analyzer.time_until_next_peak(0) == expected)
