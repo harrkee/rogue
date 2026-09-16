@@ -10,12 +10,7 @@ import pandas as pd
 import scipy.signal
 import scipy.stats
 
-from . import core
-
-NumArray1D = np.ndarray[tuple[int], np.dtype[np.float64 | np.int64]]
-FloatArray1D = np.ndarray[tuple[int], np.dtype[np.float64]]
-IntArray1D = np.ndarray[tuple[int], np.dtype[np.int64]]
-TimeArray1D = np.ndarray[tuple[int], np.dtype[np.float64 | np.int64 | np.datetime64]]
+from . import core, utils
 
 
 class TimeSeries:
@@ -24,17 +19,17 @@ class TimeSeries:
     Parameters
     ----------
     signal
-
+        One-dimensional time series data.
     time
         Optional time stamps corresponding to the signal. If None, integer timestamps are
-        used from [0,N) where N=len(signal). Assumes that these timestamps are evenly spaced.
-
+        used from [0,N) where N=len(signal). Assumes that these timestamps are evenly
+        spaced.
     """
 
     def __init__(
         self,
-        signal: NumArray1D | Sequence[float | int] | pd.Series,
-        time: TimeArray1D
+        signal: utils.NumArray1D | Sequence[float | int] | pd.Series,
+        time: utils.TimeArray1D
         | Sequence[float | int | np.datetime64 | datetime]
         | pd.Series
         | None = None,
@@ -58,8 +53,28 @@ class TimeSeries:
         # all_peaks contains user-provided time stamps, _all_peaks_idx uses arr indices
         self.all_peaks = self.time[self._all_peaks_idx]
 
+    def append(self, x: float, t: float | np.datetime64):
+        """Adds a new datapoint to the end of the time series.
+
+        Re-runs the peak finding algorithm with the new data.
+
+        Parameters
+        ----------
+        x
+            New data point.
+        t
+            Time stamp of new data point.
+        """
+        self.signal = np.append(self.signal, x)
+        self.time = np.append(self.signal, t)
+
+        self._all_peaks_idx, self.properties = scipy.signal.find_peaks(
+            self.signal, height=0, threshold=0, prominence=0
+        )
+        self.all_peaks = self.time[self._all_peaks_idx]
+
     @cached_property
-    def sorted_heights(self) -> NumArray1D:
+    def sorted_heights(self) -> utils.NumArray1D:
         """Peak prominences sorted in ascending order."""
         # Sort prominences so top third can be found
         heights = self.properties["prominences"].copy()
@@ -79,14 +94,16 @@ class TimeSeries:
         return np.mean(self.sorted_heights[-(len(self.sorted_heights) // 3) :])
 
     @overload
-    def get_peaks(self, threshold: float, index: bool = True) -> IntArray1D:
+    def get_peaks(self, threshold: float, index: bool = True) -> utils.IntArray1D:
         pass
 
     @overload
-    def get_peaks(self, threshold: float, index: bool = False) -> TimeArray1D:
+    def get_peaks(self, threshold: float, index: bool = False) -> utils.TimeArray1D:
         pass
 
-    def get_peaks(self, threshold: float, index: bool = True) -> IntArray1D | TimeArray1D:
+    def get_peaks(
+        self, threshold: float, index: bool = True
+    ) -> utils.IntArray1D | utils.TimeArray1D:
         """Get positions of peaks that exceed a given threshold.
 
         Parameters
@@ -108,7 +125,7 @@ class TimeSeries:
             self.properties["prominences"] > threshold * self.significant_wave_height
         ]
 
-    def get_peak_prominences(self, threshold: float) -> NumArray1D:
+    def get_peak_prominences(self, threshold: float) -> utils.NumArray1D:
         """Get the prominence of all peaks that exceed a given threshold.
 
         Parameters
@@ -160,7 +177,7 @@ class TimeSeries:
     def kurtosis(self):
         return scipy.stats.kurtosis(self.signal, axis=0)
 
-    def time_until_next_peak(self, threshold: float) -> IntArray1D:
+    def time_until_next_peak(self, threshold: float) -> utils.IntArray1D:
         """Time until next peak above a given threshold for each step in the time series.
 
         Returns zero on the day of a peak.
@@ -168,7 +185,7 @@ class TimeSeries:
         peak_indices = self.get_peaks(threshold=threshold, index=True)
         return self.time_until(peak_indices)
 
-    def time_since_last_peak(self, threshold: float) -> IntArray1D:
+    def time_since_last_peak(self, threshold: float) -> utils.IntArray1D:
         """Time since last peak above a given threshold for each step in the time series.
 
         Returns zero on the day of a peak.
@@ -177,7 +194,7 @@ class TimeSeries:
         peak_indices = self.get_peaks(threshold=threshold, index=True)
         return self.time_since(peak_indices)
 
-    def time_until(self, events: IntArray1D | Sequence[int]) -> IntArray1D:
+    def time_until(self, events: utils.IntArray1D | Sequence[int]) -> utils.IntArray1D:
         """Time until the next of a given list of events, for each point in the time series.
 
         Parameters
@@ -194,7 +211,7 @@ class TimeSeries:
             ]
         )
 
-    def time_since(self, events: IntArray1D | Sequence[int]) -> IntArray1D:
+    def time_since(self, events: utils.IntArray1D | Sequence[int]) -> utils.IntArray1D:
         """Time since the last of a given list of events, for each point in the time series.
 
         Parameters

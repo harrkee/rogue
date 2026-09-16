@@ -2,11 +2,14 @@ from typing import overload
 
 import numpy as np
 import numpy.typing as npt
+import pandas as pd
 import scipy.signal
 from scipy.linalg import eigh_tridiagonal
 
+from . import utils
 
-def get_envelope_wave(signal: npt.ArrayLike, percentile: float) -> npt.NDArray:
+
+def get_envelope_wave(signal: utils.NumArray1D, percentile: float) -> utils.FloatArray1D:
     """Compute the envelope wave of a signal after discarding small Fourier components.
 
     First smooths the input by performing a fast fourier transform of the signal and discarding
@@ -44,7 +47,9 @@ def get_envelope_wave(signal: npt.ArrayLike, percentile: float) -> npt.NDArray:
     return np.abs(scipy.signal.hilbert(filtered_signal)[n:])
 
 
-def anderson_solver(u: npt.NDArray, dt: float = 1) -> tuple[npt.NDArray, npt.NDArray]:
+def anderson_solver(
+    u: utils.NumArray1D, dt: float = 1
+) -> tuple[utils.FloatArray1D, utils.FloatArray2D]:
     """Solve the 1D stationary Schrodinger equation for a given potential.
 
     Parameters
@@ -67,33 +72,33 @@ def anderson_solver(u: npt.NDArray, dt: float = 1) -> tuple[npt.NDArray, npt.NDA
 
 @overload
 def min_eigenvalues_in_search_window(
-    x: npt.ArrayLike,
+    x: utils.NumArray1D,
     potential_window: int,
     search_window: int,
     filter_cutoff: float,
     time: None = None,
-) -> npt.NDArray:
+) -> utils.FloatArray1D:
     pass
 
 
 @overload
 def min_eigenvalues_in_search_window(
-    x: npt.ArrayLike,
+    x: utils.NumArray1D,
     potential_window: int,
     search_window: int,
     filter_cutoff: float,
-    time: npt.ArrayLike,
-) -> tuple[npt.NDArray, npt.NDArray]:
+    time: utils.TimeArray1D,
+) -> tuple[utils.FloatArray1D, utils.TimeArray1D]:
     pass
 
 
 def min_eigenvalues_in_search_window(
-    x: npt.ArrayLike,
+    x: utils.NumArray1D,
     potential_window: int,
     search_window: int,
     filter_cutoff: float,
-    time: npt.ArrayLike | None = None,
-) -> tuple[npt.NDArray, npt.NDArray] | npt.NDArray:
+    time: utils.TimeArray1D | None = None,
+) -> tuple[utils.FloatArray1D, utils.TimeArray1D] | utils.FloatArray1D:
     """Calculate the minimum eigenvalues in a window, backwards from the last point in a series.
 
     Parameters
@@ -135,7 +140,7 @@ def min_eigenvalues_in_search_window(
 
 
 def compute_warning_signal(
-    eigenvalues: npt.NDArray,
+    eigenvalues: utils.FloatArray1D,
     threshold: float,
 ) -> float:
     """Compute rogue wave warning signal given a list of minimum eigenvalues."""
@@ -144,17 +149,17 @@ def compute_warning_signal(
 
 
 def real_time_simulation(
-    x: npt.ArrayLike,
-    time: npt.ArrayLike,
+    x: utils.NumArray1D | pd.Series,
+    time: utils.TimeArray1D | pd.Series,
     potential_window: int,
     search_window: int,
     filter_cutoff: float,
     threshold: float,
-) -> tuple[npt.NDArray, npt.NDArray]:
+) -> tuple[utils.FloatArray1D, utils.TimeArray1D]:
     """Calculate rogue wave warning indicator for a time series"""
     x_data = np.asarray(x)
     time_data = np.asarray(time)
-    warning_signal = np.zeros_like(x_data)
+    warning_signal = np.zeros_like(x_data, dtype=float)
 
     for t_idx in range(potential_window + search_window, len(time_data)):
         min_eigenvals, _ = min_eigenvalues_in_search_window(
@@ -171,25 +176,28 @@ def real_time_simulation(
 
 @overload
 def min_eigenvalues_ex_post(
-    x: npt.ArrayLike,
+    x: utils.NumArray1D | pd.Series,
     potential_window: int,
-    time: npt.ArrayLike,
-) -> tuple[npt.NDArray, npt.NDArray, npt.NDArray]: ...
+    time: utils.TimeArray1D,
+) -> tuple[utils.FloatArray1D, utils.FloatArray1D, utils.TimeArray1D]: ...
 
 
 @overload
 def min_eigenvalues_ex_post(
-    x: npt.ArrayLike,
+    x: utils.NumArray1D | pd.Series,
     potential_window: int,
     time: None = None,
-) -> tuple[npt.NDArray, npt.NDArray]: ...
+) -> tuple[utils.FloatArray1D, utils.FloatArray1D]: ...
 
 
 def min_eigenvalues_ex_post(
-    x: npt.ArrayLike,
+    x: utils.NumArray1D | pd.Series,
     potential_window: int,
     time: npt.ArrayLike | None = None,
-) -> tuple[npt.NDArray, npt.NDArray, npt.NDArray] | tuple[npt.NDArray, npt.NDArray]:
+) -> (
+    tuple[npt.NDArray, npt.NDArray, npt.NDArray]
+    | tuple[utils.FloatArray1D, utils.FloatArray1D]
+):
     """Calculate the minimum eigenvalues for a pre-processed envelope wave
 
     Parameters
