@@ -44,9 +44,7 @@ def get_envelope_wave(signal: npt.ArrayLike, percentile: float) -> npt.NDArray:
     return np.abs(scipy.signal.hilbert(filtered_signal)[n:])
 
 
-def anderson_solver(
-    u: npt.NDArray, dt: float = 1
-) -> tuple[npt.NDArray, npt.NDArray]:
+def anderson_solver(u: npt.NDArray, dt: float = 1) -> tuple[npt.NDArray, npt.NDArray]:
     """Solve the 1D stationary Schrodinger equation for a given potential.
 
     Parameters
@@ -62,9 +60,7 @@ def anderson_solver(
         List of eigenvalues, and the eigenvector matrix. Sorted in ascending order.
     """
     n = len(u)
-    vals, vecs = eigh_tridiagonal(
-        1 / (dt**2) + u, -0.5 * np.ones(n - 1) / (dt**2)
-    )
+    vals, vecs = eigh_tridiagonal(1 / (dt**2) + u, -0.5 * np.ones(n - 1) / (dt**2))
     idx = vals.argsort()
     return vals[idx], vecs[:, idx]
 
@@ -193,10 +189,7 @@ def min_eigenvalues_ex_post(
     x: npt.ArrayLike,
     potential_window: int,
     time: npt.ArrayLike | None = None,
-) -> (
-    tuple[npt.NDArray, npt.NDArray, npt.NDArray]
-    | tuple[npt.NDArray, npt.NDArray]
-):
+) -> tuple[npt.NDArray, npt.NDArray, npt.NDArray] | tuple[npt.NDArray, npt.NDArray]:
     """Calculate the minimum eigenvalues for a pre-processed envelope wave
 
     Parameters

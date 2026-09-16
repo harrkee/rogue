@@ -13,4 +13,4 @@ dependencies = [
 ]
 
 [tool.ruff]
-line-length = 80
+line-length = 90

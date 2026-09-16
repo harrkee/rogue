@@ -15,9 +15,7 @@ from . import core
 NumArray1D = np.ndarray[tuple[int], np.dtype[np.float64 | np.int64]]
 FloatArray1D = np.ndarray[tuple[int], np.dtype[np.float64]]
 IntArray1D = np.ndarray[tuple[int], np.dtype[np.int64]]
-TimeArray1D = np.ndarray[
-    tuple[int], np.dtype[np.float64 | np.int64 | np.datetime64]
-]
+TimeArray1D = np.ndarray[tuple[int], np.dtype[np.float64 | np.int64 | np.datetime64]]
 
 
 class TimeSeries:
@@ -88,9 +86,7 @@ class TimeSeries:
     def get_peaks(self, threshold: float, index: bool = False) -> TimeArray1D:
         pass
 
-    def get_peaks(
-        self, threshold: float, index: bool = True
-    ) -> IntArray1D | TimeArray1D:
+    def get_peaks(self, threshold: float, index: bool = True) -> IntArray1D | TimeArray1D:
         """Get positions of peaks that exceed a given threshold.
 
         Parameters
@@ -109,8 +105,7 @@ class TimeSeries:
         """
         peaks = self._all_peaks_idx if index else self.all_peaks
         return peaks[
-            self.properties["prominences"]
-            > threshold * self.significant_wave_height
+            self.properties["prominences"] > threshold * self.significant_wave_height
         ]
 
     def get_peak_prominences(self, threshold: float) -> NumArray1D:
@@ -127,8 +122,7 @@ class TimeSeries:
             Peaks in the signal that exceed threshold * significant_wave_height.
         """
         return self.properties["prominences"][
-            self.properties["prominences"]
-            > threshold * self.significant_wave_height
+            self.properties["prominences"] > threshold * self.significant_wave_height
         ]
 
     @overload
@@ -220,9 +214,7 @@ class TimeSeries:
         # pad the start with zeroes
         return np.insert(tsle, 0, np.zeros(event_indices[0]))
 
-    def get_envelope_wave(
-        self, percentile: float, name: str | None = None
-    ) -> TimeSeries:
+    def get_envelope_wave(self, percentile: float, name: str | None = None) -> TimeSeries:
         """Compute the envelope wave and return as a new TimeSeries.
 
         First smooths the data by performing a fast fourier transform of the
