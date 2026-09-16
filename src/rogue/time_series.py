@@ -98,8 +98,9 @@ class TimeSeries:
         threshold
             Threshold for peaks in units of the significant wave height.
         index
-            If True, return the peak positions as indices in the time series. If False (default),
-            returns positions using the time stamps given in the input time array.
+            If True, return the peak positions as indices in the time series.
+            If False (default), returns positions using the time stamps given in
+            the input time array.
 
         Returns
         -------
@@ -112,8 +113,8 @@ class TimeSeries:
             > threshold * self.significant_wave_height
         ]
 
-    def get_peak_heights(self, threshold: float) -> NumArray1D:
-        """Get the heights of all peaks that exceed a given threshold.
+    def get_peak_prominences(self, threshold: float) -> NumArray1D:
+        """Get the prominence of all peaks that exceed a given threshold.
 
         Parameters
         ----------
@@ -150,8 +151,9 @@ class TimeSeries:
         threshold
             Threshold for peaks in units of the significant wave height.
         index
-            If True, return the minimum distance in array indices. If False (default),
-            returns the distance in units of the time stamps given in the input time array.
+            If True, return the minimum distance in array indices. If False
+            (default), returns the distance in units of the time stamps given in
+            the input time array.
         Returns
         -------
         """
