@@ -13,4 +13,10 @@ dependencies = [
 ]
 
 [tool.ruff]
-line-length = 90
+line-length = 88
+
+[tool.ruff.lint]
+extend-select = ["E501"]
+
+[tool.ruff.lint.pycodestyle]
+max-doc-length = 88

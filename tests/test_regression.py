@@ -47,7 +47,9 @@ def test_envelope_wave(
     vix_high_envelope_p95_reference: pd.DataFrame,
 ):
     """Test the get_envelope_wave function against original implementation."""
-    assert vix_high_envelope_p95 == pytest.approx(vix_high_envelope_p95_reference["FFT"])
+    assert vix_high_envelope_p95 == pytest.approx(
+        vix_high_envelope_p95_reference["FFT"]
+    )
 
 
 def test_anderson(

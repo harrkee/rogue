@@ -9,20 +9,22 @@ from scipy.linalg import eigh_tridiagonal
 from . import utils
 
 
-def get_envelope_wave(signal: utils.NumArray1D, percentile: float) -> utils.FloatArray1D:
+def get_envelope_wave(
+    signal: utils.NumArray1D, percentile: float
+) -> utils.FloatArray1D:
     """Compute the envelope wave of a signal after discarding small Fourier components.
 
-    First smooths the input by performing a fast fourier transform of the signal and discarding
-    any small components. Then uses a Hilbert transorm and takes the absolute value to compute
-    the envelope wave.
+    First smooths the input by performing a fast fourier transform of the signal and
+    discarding any small components. Then uses a Hilbert transorm and takes the absolute
+    value to compute the envelope wave.
 
     Parameters
     -----------
     signal
         Input signal, a 1D array of floats.
     percentile:
-        Percentile below which low amplitude components of the input signal are removed in
-        frequency space.
+        Percentile below which low amplitude components of the input signal are removed
+        in frequency space.
 
     Returns:
     ---------
@@ -31,7 +33,8 @@ def get_envelope_wave(signal: utils.NumArray1D, percentile: float) -> utils.Floa
     """
     signal_ = np.asarray(signal)
 
-    # Preventing spikes due to Hilbert assumption of periodicity. Make an even extension of 'signal'
+    # Preventing spikes due to Hilbert assumption of periodicity. Make an even extension
+    # of 'signal'
     n = len(signal_)
     mirrored_signal = np.concatenate((signal_[::-1], signal_))
 
@@ -43,7 +46,8 @@ def get_envelope_wave(signal: utils.NumArray1D, percentile: float) -> utils.Floa
 
     filtered_signal = np.real(np.fft.ifft(fourier_coeffs)) * 2 * n
 
-    # Use hilbert transform to get the envelop wave. Take the second half to undo the mirroring
+    # Use hilbert transform to get the envelop wave. Take the second half to undo the
+    # mirroring
     return np.abs(scipy.signal.hilbert(filtered_signal)[n:])
 
 
@@ -99,21 +103,24 @@ def min_eigenvalues_in_search_window(
     filter_cutoff: float,
     time: utils.TimeArray1D | None = None,
 ) -> tuple[utils.FloatArray1D, utils.TimeArray1D] | utils.FloatArray1D:
-    """Calculate the minimum eigenvalues in a window, backwards from the last point in a series.
+    """Calculate min eigenvalues in a window, backwards from the last point in a series.
 
     Parameters
     ----------
     x
         Raw time series data
     potential_window
-        Length of data from which to extract the potential. Counts backwards from most recent data point.
+        Length of data from which to extract the potential. Counts backwards from most
+        recent data point.
     search_window
-        Number of days to search backwards and calculate eigenvalues. Includes most recent day.
+        Number of days to search backwards and calculate eigenvalues. Includes most
+        recent day.
     filter_cutoff
         percentile cutoff for envelope wave
     time
-        Optional sequence of time stamps corresponding to the input time series. If defined, a
-        truncated sequence is returned showing the dates corresponding to the output eigenvalues.
+        Optional sequence of time stamps corresponding to the input time series. If
+        defined, a truncated sequence is returned showing the dates corresponding to the
+        output eigenvalues.
 
     Returns
     -------
@@ -128,7 +135,8 @@ def min_eigenvalues_in_search_window(
     # for search_window=10: currentday-9, currentday-8, ... currentday
     for d in reversed(range(1, search_window + 1)):
         signal_in_window = envelope_wave[-(potential_window + d) : -d]
-        # VIX isn't negative but leave abs in, needs to be there in general and series with -ve values could be used (term is |psi|^2psi)
+        # VIX isn't negative but leave abs in, needs to be there in general and series
+        # with -ve values could be used (term is |psi|^2psi)
         evals, _ = anderson_solver(-(np.abs(signal_in_window) ** 2))
         min_evals.append(np.min(evals))
 
@@ -205,10 +213,13 @@ def min_eigenvalues_ex_post(
     x
         Envelope wave time series data
     potential_window
-        Length of data from which to extract the potential. Counts backwards from most recent data point.
+        Length of data from which to extract the potential. Counts backwards from most
+        recent data point.
     time
-        Optional sequence of time stamps corresponding to the input time series. If defined, a
-        truncated sequence is returned showing the dates corresponding to the output eigenvalues.
+        Optional sequence of time stamps corresponding to the input time series. If
+        defined, a
+        truncated sequence is returned showing the dates corresponding to the output
+        eigenvalues.
 
     Returns
     -------

@@ -14,16 +14,16 @@ from . import core, utils
 
 
 class TimeSeries:
-    """Helper class to calculate properties of peaks in a time series.
+    """Helper class to calculate properties of a time series.
 
     Parameters
     ----------
     signal
         One-dimensional time series data.
     time
-        Optional time stamps corresponding to the signal. If None, integer timestamps are
-        used from [0,N) where N=len(signal). Assumes that these timestamps are evenly
-        spaced.
+        Optional time stamps corresponding to the signal. If None, integer timestamps
+        are used from [0,N) where N=len(signal). Assumes that these timestamps are
+        evenly spaced.
     """
 
     def __init__(
@@ -33,7 +33,7 @@ class TimeSeries:
         | Sequence[float | int | np.datetime64 | datetime]
         | pd.Series
         | None = None,
-        name: str = "Signal",
+        name: str = "TimeSeries",
     ):
         self.signal = np.asarray(signal)
         self.time = (
@@ -178,7 +178,7 @@ class TimeSeries:
         return scipy.stats.kurtosis(self.signal, axis=0)
 
     def time_until_next_peak(self, threshold: float) -> utils.IntArray1D:
-        """Time until next peak above a given threshold for each step in the time series.
+        """Time until next peak above a given threshold for each step in the series.
 
         Returns zero on the day of a peak.
         """
@@ -186,7 +186,7 @@ class TimeSeries:
         return self.time_until(peak_indices)
 
     def time_since_last_peak(self, threshold: float) -> utils.IntArray1D:
-        """Time since last peak above a given threshold for each step in the time series.
+        """Time since last peak above a given threshold for each step in the series.
 
         Returns zero on the day of a peak.
 
@@ -195,7 +195,7 @@ class TimeSeries:
         return self.time_since(peak_indices)
 
     def time_until(self, events: utils.IntArray1D | Sequence[int]) -> utils.IntArray1D:
-        """Time until the next of a given list of events, for each point in the time series.
+        """Time until the next of a given list of events, for each point in the series.
 
         Parameters
         ----------
@@ -212,7 +212,7 @@ class TimeSeries:
         )
 
     def time_since(self, events: utils.IntArray1D | Sequence[int]) -> utils.IntArray1D:
-        """Time since the last of a given list of events, for each point in the time series.
+        """Time since the last of a given list of events, for each point in the series.
 
         Parameters
         ----------
@@ -231,7 +231,9 @@ class TimeSeries:
         # pad the start with zeroes
         return np.insert(tsle, 0, np.zeros(event_indices[0]))
 
-    def get_envelope_wave(self, percentile: float, name: str | None = None) -> TimeSeries:
+    def get_envelope_wave(
+        self, percentile: float, name: str | None = None
+    ) -> TimeSeries:
         """Compute the envelope wave and return as a new TimeSeries.
 
         First smooths the data by performing a fast fourier transform of the

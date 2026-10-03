@@ -3,7 +3,9 @@ import plotly.graph_objects as go
 from .time_series import TimeSeries
 
 
-def plot_time_series(time_series: TimeSeries, fig: go.Figure | None = None) -> go.Figure:
+def plot_time_series(
+    time_series: TimeSeries, fig: go.Figure | None = None
+) -> go.Figure:
     """Plot a time series using a plotly scatter plot.
 
     Parameters
