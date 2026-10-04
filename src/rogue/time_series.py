@@ -189,7 +189,6 @@ class TimeSeries:
         """Time since last peak above a given threshold for each step in the series.
 
         Returns zero on the day of a peak.
-
         """
         peak_indices = self.get_peaks(threshold=threshold, index=True)
         return self.time_since(peak_indices)

@@ -1,5 +1,6 @@
 import plotly.graph_objects as go
 
+from . import utils
 from .time_series import TimeSeries
 
 
@@ -30,4 +31,12 @@ def plot_time_series(
         xaxis={"title": "Time"},
         yaxis={"title": time_series.name},
     )
+    return fig
+
+
+def plot_peaks(
+    peaks: utils.IntArray1D | utils.TimeArray1D, fig: go.Figure, **vline_kwargs
+) -> go.Figure:
+    for p in peaks:
+        fig.add_vline(p, **vline_kwargs)
     return fig

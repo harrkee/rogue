@@ -223,7 +223,8 @@ def min_eigenvalues_ex_post(
 
     Returns
     -------
-        Array with minimum eigenvalues for each day.
+        Array of minimum eigenvalues for each day, and the gradient of the absolute
+        value of the minimum eigenvalues.
     """
     x_data = np.asarray(x)
     if time is not None and len(time_data := np.asarray(time)) != len(x_data):
@@ -243,6 +244,6 @@ def min_eigenvalues_ex_post(
         return (
             min_evals,
             gradient,
-            time_data[potential_window:],
-        )  # TODO does this timing match up right? -1?
+            time_data[potential_window - 1 :],
+        )
     return min_evals, gradient
