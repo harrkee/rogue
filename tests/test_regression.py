@@ -42,6 +42,30 @@ def vix_high_envelope_p95(vix_high: pd.DataFrame) -> npt.NDArray:
     return rogue.core.get_envelope_wave(vix_high["VIX"], percentile=95)
 
 
+@pytest.fixture(scope="module")
+def vix_warnings_reference():
+    """Load VIX df of results. Take rogue wave warnings only."""
+    vol_df = pd.read_csv(REFERENCE_DIR / "VIX_volatility_df.csv")
+    vix_warnings = vol_df["rogue wave warnings"].fillna(0)
+
+    return vix_warnings
+
+
+@pytest.fixture(scope="module")
+def vix_warnings(vix_high: pd.DataFrame) -> npt.NDArray:
+    """Compute rogue wave warnings ."""
+    vix = rogue.TimeSeries(signal=vix_high["VIX"], time=vix_high["DATE"], name="VIX")
+    warning_signal, _ = rogue.core.real_time_simulation(
+        vix.signal,
+        vix.time,
+        potential_window=80,
+        search_window=10,
+        filter_cutoff=95,
+        threshold=50,
+    )
+    return warning_signal
+
+
 def test_envelope_wave(
     vix_high_envelope_p95: npt.NDArray,
     vix_high_envelope_p95_reference: pd.DataFrame,
@@ -65,7 +89,16 @@ def test_anderson(
     vals, vecs = rogue.core.anderson_solver(-(vix_high_envelope_p95[-80:] ** 2), dt)
 
     # eigenvalues are sorted in reverse order in original code
+    print(vals)
     assert np.flip(vals) == pytest.approx(exp_vals)
 
     # eigenvectors are real, and the sign doesn't matter
     assert np.abs(np.flip(vecs, 1)) == pytest.approx(np.abs(exp_vecs))
+
+
+def test_rogue(
+    vix_warnings: npt.NDArray,
+    vix_warnings_reference: pd.DataFrame,
+):
+    """Test the warning signal against original implementation."""
+    assert vix_warnings == pytest.approx(vix_warnings_reference)

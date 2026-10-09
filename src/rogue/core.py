@@ -131,10 +131,12 @@ def min_eigenvalues_in_search_window(
         raise ValueError("x and time must have the same length")
 
     envelope_wave = get_envelope_wave(x, filter_cutoff)
+    n = len(envelope_wave)
     min_evals = []
     # for search_window=10: currentday-9, currentday-8, ... currentday
-    for d in reversed(range(1, search_window + 1)):
-        signal_in_window = envelope_wave[-(potential_window + d) : -d]
+    for d in range(n - search_window, n):
+        signal_in_window = envelope_wave[d - (potential_window - 1) : d + 1]
+        # breakpoint()
         # VIX isn't negative but leave abs in, needs to be there in general and series
         # with -ve values could be used (term is |psi|^2psi)
         evals, _ = anderson_solver(-(np.abs(signal_in_window) ** 2))
@@ -143,7 +145,7 @@ def min_eigenvalues_in_search_window(
     min_evals = np.asarray(min_evals)
 
     if time is not None:
-        return min_evals, time_data[-search_window:]
+        return min_evals, time_data[-search_window + 1 :]
     return min_evals
 
 
@@ -153,6 +155,7 @@ def compute_warning_signal(
 ) -> float:
     """Compute rogue wave warning signal given a list of minimum eigenvalues."""
     gradient = np.gradient(np.abs(eigenvalues))
+    return np.max(gradient)
     return len(gradient[gradient > threshold]) * np.max(gradient)
 
 
@@ -169,14 +172,15 @@ def real_time_simulation(
     time_data = np.asarray(time)
     warning_signal = np.zeros_like(x_data, dtype=float)
 
-    for t_idx in range(potential_window + search_window, len(time_data)):
+    for t_idx in range(potential_window - 1 + search_window - 1, len(time_data)):
         min_eigenvals, _ = min_eigenvalues_in_search_window(
-            x_data[:t_idx],
+            x_data[: t_idx + 1],
             potential_window,
             search_window,
             filter_cutoff,
-            time_data[:t_idx],
+            time_data[: t_idx + 1],
         )
+        # breakpoint()
         warning_signal[t_idx] = compute_warning_signal(min_eigenvals, threshold)
 
     return warning_signal, time_data
