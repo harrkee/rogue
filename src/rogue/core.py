@@ -155,7 +155,6 @@ def compute_warning_signal(
 ) -> float:
     """Compute rogue wave warning signal given a list of minimum eigenvalues."""
     gradient = np.gradient(np.abs(eigenvalues))
-    return np.max(gradient)
     return len(gradient[gradient > threshold]) * np.max(gradient)
 
 
@@ -166,11 +165,15 @@ def real_time_simulation(
     search_window: int,
     filter_cutoff: float,
     threshold: float,
+    _verbose: bool = False,
 ) -> tuple[utils.FloatArray1D, utils.TimeArray1D]:
     """Calculate rogue wave warning indicator for a time series"""
     x_data = np.asarray(x)
     time_data = np.asarray(time)
-    warning_signal = np.zeros_like(x_data, dtype=float)
+    if _verbose:
+        warning_signal = []
+    else:
+        warning_signal = np.zeros_like(x_data, dtype=float)
 
     for t_idx in range(potential_window - 1 + search_window - 1, len(time_data)):
         min_eigenvals, _ = min_eigenvalues_in_search_window(
@@ -181,7 +184,10 @@ def real_time_simulation(
             time_data[: t_idx + 1],
         )
         # breakpoint()
-        warning_signal[t_idx] = compute_warning_signal(min_eigenvals, threshold)
+        if _verbose:
+            warning_signal.append(min_eigenvals)
+        else:
+            warning_signal[t_idx] = compute_warning_signal(min_eigenvals, threshold)
 
     return warning_signal, time_data
 
