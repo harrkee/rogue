@@ -72,7 +72,7 @@ def test_envelope_wave(
 ):
     """Test the get_envelope_wave function against original implementation."""
     assert vix_high_envelope_p95 == pytest.approx(
-        vix_high_envelope_p95_reference["FFT"]
+        vix_high_envelope_p95_reference["FFT"], rel=1e-10
     )
 
 

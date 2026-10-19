@@ -42,13 +42,21 @@ def get_envelope_wave(
 
     # discard terms
     cutoff = np.percentile(np.abs(fourier_coeffs), percentile)
-    fourier_coeffs[np.abs(fourier_coeffs) < cutoff] = 0.0
+    for ii in range(2 * n):  # i .e. for each values of the index
+        if abs(fourier_coeffs[ii]) < cutoff:
+            # for whatever defined cutoff, if freq comp is less
+            # sets it to 0 (eliminates freq comps (noise))
+            fourier_coeffs[ii] = 0.0
+    # fourier_coeffs[abs(fourier_coeffs) < cutoff] = 0.0
 
     filtered_signal = np.real(np.fft.ifft(fourier_coeffs)) * 2 * n
 
+    # envelopew = np.abs(scipy.signal.hilbert(filtered_signal))
+
     # Use hilbert transform to get the envelop wave. Take the second half to undo the
     # mirroring
-    return np.abs(scipy.signal.hilbert(filtered_signal)[n:])
+    return np.abs(scipy.signal.hilbert(filtered_signal))[n:]
+    # return np.abs(envelopew[n:])
 
 
 def anderson_solver(
@@ -69,7 +77,9 @@ def anderson_solver(
         List of eigenvalues, and the eigenvector matrix. Sorted in ascending order.
     """
     n = len(u)
+    # B = np.ones(n-1)
     vals, vecs = eigh_tridiagonal(1 / (dt**2) + u, -0.5 * np.ones(n - 1) / (dt**2))
+
     idx = vals.argsort()
     return vals[idx], vecs[:, idx]
 
@@ -132,6 +142,7 @@ def min_eigenvalues_in_search_window(
 
     envelope_wave = get_envelope_wave(x, filter_cutoff)
     n = len(envelope_wave)
+
     min_evals = []
     # for search_window=10: currentday-9, currentday-8, ... currentday
     for d in range(n - search_window, n):
@@ -140,7 +151,8 @@ def min_eigenvalues_in_search_window(
         # VIX isn't negative but leave abs in, needs to be there in general and series
         # with -ve values could be used (term is |psi|^2psi)
         evals, _ = anderson_solver(-(np.abs(signal_in_window) ** 2))
-        min_evals.append(np.min(evals))
+        # min_evals.append(np.min(evals))
+        min_evals.append(evals[0])
 
     min_evals = np.asarray(min_evals)
 
@@ -152,10 +164,10 @@ def min_eigenvalues_in_search_window(
 def compute_warning_signal(
     eigenvalues: utils.FloatArray1D,
     threshold: float,
-) -> float:
+) -> tuple[float, float]:
     """Compute rogue wave warning signal given a list of minimum eigenvalues."""
     gradient = np.gradient(np.abs(eigenvalues))
-    return len(gradient[gradient > threshold]) * np.max(gradient)
+    return len(gradient[gradient > threshold]) * np.max(gradient), np.max(gradient)
 
 
 def real_time_simulation(
@@ -174,6 +186,7 @@ def real_time_simulation(
         warning_signal = []
     else:
         warning_signal = np.zeros_like(x_data, dtype=float)
+        max_gradient = np.zeros_like(x_data, dtype=float)
 
     for t_idx in range(potential_window - 1 + search_window - 1, len(time_data)):
         min_eigenvals, _ = min_eigenvalues_in_search_window(
@@ -187,9 +200,10 @@ def real_time_simulation(
         if _verbose:
             warning_signal.append(min_eigenvals)
         else:
-            warning_signal[t_idx] = compute_warning_signal(min_eigenvals, threshold)
+            warning_signal[t_idx] = compute_warning_signal(min_eigenvals, threshold)[0]
+            max_gradient[t_idx] = compute_warning_signal(min_eigenvals, threshold)[1]
 
-    return warning_signal, time_data
+    return warning_signal, max_gradient, time_data
 
 
 @overload

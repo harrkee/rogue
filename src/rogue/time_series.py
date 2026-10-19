@@ -228,7 +228,7 @@ class TimeSeries:
         )
 
         # pad the start with zeroes
-        return np.insert(tsle, 0, np.zeros(event_indices[0]))
+        return np.insert(tsle, 0, np.ones(event_indices[0]) * 100000)
 
     def get_envelope_wave(
         self, percentile: float, name: str | None = None
