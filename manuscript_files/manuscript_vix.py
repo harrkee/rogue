@@ -602,7 +602,7 @@ ax[2].set_ylabel("frequency (log)")
 ax[1].set_xlabel("VIX at peak locations (bins)")
 ax[2].set_xlabel("envelope wave prominences (bins)")
 
-plt.savefig(path + "VIX peaks and distributions.pdf")
+plt.savefig(path + "results/VIX peaks and distributions.pdf")
 
 # %%
 # Plotting the distribution of differences in envelope wave values P days apart
@@ -671,7 +671,7 @@ ax[1].annotate(
 ax[0].set_xlabel("$\\Delta$env = env(t + $\\Delta$t) - env(t)")
 ax[1].set_xlabel("$\\Delta$env normalised to std")
 
-plt.savefig(path + "turbulent flow norm.pdf")
+plt.savefig(path + "results/turbulent flow norm.pdf")
 # %%
 # Looking at relaxation time
 # Use date index for the VIX dataframe
@@ -841,7 +841,7 @@ ax[1, 1].legend()
 ax[1, 1].set_title("d)", fontfamily="serif", loc="left", fontsize="medium")
 
 a11.set_ylabel("VIX", color="black")
-plt.savefig(path + "Omori.pdf", bbox_inches="tight")
+plt.savefig(path + "results/Omori.pdf", bbox_inches="tight")
 
 # %%
 # ------------------------------------------
@@ -989,7 +989,7 @@ ax[3].annotate(
     fontsize="medium",
     verticalalignment="top",
 )
-plt.savefig(path + f"gradients vs days before next peak, L {L}.pdf")
+plt.savefig(path + f"results/gradients vs days before next peak, L {L}.pdf")
 
 # %%
 # ------------------------------------------
@@ -1206,4 +1206,4 @@ ax[1, 1].annotate(
     fontsize="medium",
     verticalalignment="top",
 )
-plt.savefig(path + f"all histogram distributions, L {L}.pdf")
+plt.savefig(path + f"results/all histogram distributions, L {L}.pdf")

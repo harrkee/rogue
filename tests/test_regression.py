@@ -37,6 +37,25 @@ def vix_high():
 
 
 @pytest.fixture(scope="module")
+def vxo_df():
+    """Load sample VXO data for processing. Returns per-day high only."""
+    vxo_df = pd.read_csv(SAMPLE_DATA_DIR / "vxo_full.csv")
+    vxo_df.rename(columns={"Unnamed: 0": "Date"}, inplace=True)
+    vxo_df["Date"] = pd.to_datetime(vxo_df["Date"])
+    vxo_df = vxo_df[["Date", "High"]]
+    return vxo_df
+
+
+@pytest.fixture(scope="module")
+def vstoxx_df():
+    """Load sample VIX data for processing. Returns per-day high only."""
+    vstoxx_df = pd.read_csv(SAMPLE_DATA_DIR / "vstoxx_full.csv")
+    vstoxx_df["Date"] = pd.to_datetime(vstoxx_df["Date"])
+    vstoxx_df = vstoxx_df[["Date", "Indexvalue"]]
+    return vstoxx_df
+
+
+@pytest.fixture(scope="module")
 def vix_high_envelope_p95(vix_high: pd.DataFrame) -> npt.NDArray:
     """Compute the envelope wave of the vix high values."""
     return rogue.core.get_envelope_wave(vix_high["VIX"], percentile=95)
@@ -52,12 +71,62 @@ def vix_warnings_reference():
 
 
 @pytest.fixture(scope="module")
+def vxo_warnings_reference():
+    """Load VIX df of results. Take rogue wave warnings only."""
+    vol_df = pd.read_csv(REFERENCE_DIR / "VXO_volatility_df.csv")
+    vxo_warnings = vol_df["rogue wave warnings"].fillna(0)
+
+    return vxo_warnings
+
+
+@pytest.fixture(scope="module")
+def vstoxx_warnings_reference():
+    """Load VIX df of results. Take rogue wave warnings only."""
+    vol_df = pd.read_csv(REFERENCE_DIR / "VSTOXX_volatility_df.csv")
+    vstoxx_warnings = vol_df["rogue wave warnings"].fillna(0)
+
+    return vstoxx_warnings
+
+
+@pytest.fixture(scope="module")
 def vix_warnings(vix_high: pd.DataFrame) -> npt.NDArray:
     """Compute rogue wave warnings ."""
     vix = rogue.TimeSeries(signal=vix_high["VIX"], time=vix_high["DATE"], name="VIX")
-    warning_signal, _ = rogue.core.real_time_simulation(
+    warning_signal, _, _ = rogue.core.real_time_simulation(
         vix.signal,
         vix.time,
+        potential_window=80,
+        search_window=10,
+        filter_cutoff=95,
+        threshold=50,
+    )
+    return warning_signal
+
+
+@pytest.fixture(scope="module")
+def vxo_warnings(vxo_df: pd.DataFrame) -> npt.NDArray:
+    """Compute rogue wave warnings ."""
+    vxo = rogue.TimeSeries(signal=vxo_df["High"], time=vxo_df["Date"], name="VXO")
+    warning_signal, _, _ = rogue.core.real_time_simulation(
+        vxo.signal,
+        vxo.time,
+        potential_window=80,
+        search_window=10,
+        filter_cutoff=95,
+        threshold=50,
+    )
+    return warning_signal
+
+
+@pytest.fixture(scope="module")
+def vstoxx_warnings(vstoxx_df: pd.DataFrame) -> npt.NDArray:
+    """Compute rogue wave warnings ."""
+    vstoxx = rogue.TimeSeries(
+        signal=vstoxx_df["Indexvalue"], time=vstoxx_df["Date"], name="VSTOXX"
+    )
+    warning_signal, _, _ = rogue.core.real_time_simulation(
+        vstoxx.signal,
+        vstoxx.time,
         potential_window=80,
         search_window=10,
         filter_cutoff=95,
@@ -102,3 +171,19 @@ def test_rogue(
 ):
     """Test the warning signal against original implementation."""
     assert vix_warnings == pytest.approx(vix_warnings_reference)
+
+
+def test_rogue_vxo(
+    vxo_warnings: npt.NDArray,
+    vxo_warnings_reference: pd.DataFrame,
+):
+    """Test the warning signal against original implementation."""
+    assert vxo_warnings == pytest.approx(vxo_warnings_reference)
+
+
+def test_rogue_vstoxx(
+    vstoxx_warnings: npt.NDArray,
+    vstoxx_warnings_reference: pd.DataFrame,
+):
+    """Test the warning signal against original implementation."""
+    assert vstoxx_warnings == pytest.approx(vstoxx_warnings_reference)

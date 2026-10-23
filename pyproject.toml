@@ -14,9 +14,12 @@ dependencies = [
 
 [tool.ruff]
 line-length = 88
+extend-exclude = ["manuscript_files","examples"]
 
 [tool.ruff.lint]
 extend-select = ["E501"]
 
 [tool.ruff.lint.pycodestyle]
 max-doc-length = 88
+
+

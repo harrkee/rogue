@@ -8,7 +8,7 @@ import pandas as pd
 
 # %%
 # This will read and write files to and from the parent folder
-path = str(pathlib.Path(__file__).parent) + "/"
+path = str(pathlib.Path(__file__).parent) + "/results/"
 
 series_name = ["vix", "vstoxx", "vxo"]
 threshold_vix = 300

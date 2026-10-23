@@ -10,7 +10,7 @@ from . import utils
 
 
 def get_envelope_wave(
-    signal: utils.NumArray1D, percentile: float
+    signal: utils.NumArray1D, percentile: float, _legacy: bool = True
 ) -> utils.FloatArray1D:
     """Compute the envelope wave of a signal after discarding small Fourier components.
 
@@ -42,12 +42,15 @@ def get_envelope_wave(
 
     # discard terms
     cutoff = np.percentile(np.abs(fourier_coeffs), percentile)
-    for ii in range(2 * n):  # i .e. for each values of the index
-        if abs(fourier_coeffs[ii]) < cutoff:
-            # for whatever defined cutoff, if freq comp is less
-            # sets it to 0 (eliminates freq comps (noise))
-            fourier_coeffs[ii] = 0.0
-    # fourier_coeffs[abs(fourier_coeffs) < cutoff] = 0.0
+
+    if _legacy:
+        for ii in range(2 * n):  # i .e. for each values of the index
+            if abs(fourier_coeffs[ii]) < cutoff:
+                # for whatever defined cutoff, if freq comp is less
+                # sets it to 0 (eliminates freq comps (noise))
+                fourier_coeffs[ii] = 0.0
+    else:
+        fourier_coeffs[abs(fourier_coeffs) < cutoff] = 0.0
 
     filtered_signal = np.real(np.fft.ifft(fourier_coeffs)) * 2 * n
 
@@ -178,7 +181,7 @@ def real_time_simulation(
     filter_cutoff: float,
     threshold: float,
     _verbose: bool = False,
-) -> tuple[utils.FloatArray1D, utils.TimeArray1D]:
+) -> tuple[utils.FloatArray1D, utils.FloatArray1D, utils.TimeArray1D]:
     """Calculate rogue wave warning indicator for a time series"""
     x_data = np.asarray(x)
     time_data = np.asarray(time)
@@ -271,3 +274,22 @@ def min_eigenvalues_ex_post(
             time_data[potential_window - 1 :],
         )
     return min_evals, gradient
+
+
+def get_indices_of_ve_sign_change(lst):
+    arr = np.array(lst)
+    sign_changes = np.where(np.diff(np.sign(arr)) > 0)[0]
+    return sign_changes.tolist()
+
+
+def warnings_above_threshold(
+    warnings: utils.FloatArray1D, threshold: float
+) -> tuple[utils.FloatArray1D, utils.FloatArray1D]:
+    warnings_filt = np.where(warnings > threshold, warnings, 0)
+    first_warning_indices = [
+        x + 1 for x in get_indices_of_ve_sign_change(warnings_filt)
+    ]
+    first_warnings = np.zeros(len(warnings_filt))
+    first_warnings[first_warning_indices] = 1
+
+    return warnings_filt, first_warnings

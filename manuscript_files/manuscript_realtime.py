@@ -700,9 +700,9 @@ def find_signals(data_frame, peaks, cutoff, cutoff_low):
 # -------------------------------------
 # %%
 # Choose volatility series
-series_name = "VIX"
+# series_name = "VIX"
 # series_name = 'VXO'
-# series_name = 'VSTOXX'
+series_name = "VSTOXX"
 # %%
 # This will read and write files to and from the parent folder
 path = str(pathlib.Path(__file__).parent) + "/"
@@ -759,7 +759,7 @@ N = len(VOL)
 percentile = 95
 VOL = FFT(VOL_raw, N, percentile)
 volatility_df["FFT"] = VOL
-volatility_df["FFT"].to_csv(path + f"{series_name}_envelope.csv")
+volatility_df["FFT"].to_csv(path + f"results/{series_name}_envelope.csv")
 # %%
 # --------------------------------------------
 # -----------significant wave height----------
@@ -834,8 +834,8 @@ signal_count = signals_filtered[signals_filtered > 0].sum(axis=1)
 signal_count_low = signals_filtered_low[signals_filtered_low > 0].sum(axis=1)
 # %%
 # Option to write results to file
-# eigenvals.to_csv(path + f"{series_name}_rt_min_eigenvalues.csv", index=True)
-# gradients.to_csv(path + f"{series_name}_rt_gradients.csv", index=True)
+# eigenvals.to_csv(path + f"results/{series_name}_rt_min_eigenvalues.csv", index=True)
+# gradients.to_csv(path + f"results/{series_name}_rt_gradients.csv", index=True)
 # %%
 # Get max gradient in gradients matrix, associate it with last date of data
 volatility_df.loc[L - 1 + 9 :, "max gradients"] = gradients.max(axis=1).loc[L - 1 + 9 :]
@@ -866,7 +866,7 @@ for tau in range(-tau_max, tau_max, 1):
         np.ma.masked_invalid(VOL_heights[tau_max:-tau_max]),
     )[0, 1]
 # Write the cross correlation to file
-cross_corr.to_csv(path + f"{series_name}_cross_corr.csv")
+cross_corr.to_csv(path + f"results/{series_name}_cross_corr.csv")
 # %%
 # ------------------------------------------
 # ------------Signal performance------------
@@ -963,7 +963,7 @@ first_signal_indices = [
 rt_warnings.loc[first_signal_indices, "first signals"] = 1
 # %%
 # Write to csv
-rt_warnings.to_csv(path + f"{series_name}_rt_warnings.csv", index=True)
+rt_warnings.to_csv(path + f"results/{series_name}_rt_warnings.csv", index=True)
 # %%
 # Add marker for when the rogue wave warnings cross the out-of-sample threshold
 volatility_df.loc[
@@ -1197,7 +1197,7 @@ warning_table = first_rt_warnings[
 warning_table["no flag (low)"] = first_rt_warnings_low["no flag"]
 # %%
 # These are the large tabels in the supplementary info
-warning_table.fillna("--").to_csv(path + f"{series_name}_warning_table.csv")
+warning_table.fillna("--").to_csv(path + f"results/{series_name}_warning_table.csv")
 # %%
 # Write the final volatility df to file
-volatility_df.to_csv(path + f"{series_name}_volatility_df.csv")
+volatility_df.to_csv(path + f"results/{series_name}_volatility_df.csv")
