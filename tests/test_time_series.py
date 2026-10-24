@@ -62,19 +62,91 @@ def test_get_peaks(
 
 
 @pytest.mark.parametrize(
-    "signal_fixture, expected",
+    "signal_fixture, pad, expected",
     [
         (
             "sin_squared",
-            [0, 0, 0, 0, 0, 1, 2, 3, 4, 5, 6, 7, 0, 1, 2, 3, 4, 5, 6, 7, 0, 1, 2, 3],
+            True,
+            [
+                -1,
+                -1,
+                -1,
+                -1,
+                0,
+                1,
+                2,
+                3,
+                4,
+                5,
+                6,
+                7,
+                0,
+                1,
+                2,
+                3,
+                4,
+                5,
+                6,
+                7,
+                0,
+                1,
+                2,
+                3,
+            ],
+        ),
+        (
+            "sin_squared",
+            False,
+            [0, 1, 2, 3, 4, 5, 6, 7, 0, 1, 2, 3, 4, 5, 6, 7, 0, 1, 2, 3],
         ),
         (
             "x_sin_squared",
+            True,
             [
+                -1,
+                -1,
+                -1,
+                -1,
                 0,
+                1,
+                2,
+                3,
+                4,
+                5,
                 0,
+                1,
+                2,
+                3,
+                4,
+                5,
                 0,
+                1,
+                2,
+                3,
+                4,
+                5,
                 0,
+                1,
+                2,
+                3,
+                4,
+                5,
+                0,
+                1,
+                2,
+                3,
+                4,
+                5,
+                0,
+                1,
+                2,
+                3,
+            ],
+        ),
+        (
+            "x_sin_squared",
+            False,
+            [
                 0,
                 1,
                 2,
@@ -114,22 +186,73 @@ def test_get_peaks(
     ],
 )
 def test_time_since_last_peak(
-    signal_fixture: str, expected: list, request: pytest.FixtureRequest
+    signal_fixture: str, pad: bool, expected: list, request: pytest.FixtureRequest
 ):
     _, y = request.getfixturevalue(signal_fixture)
     signal_analyzer = rogue.TimeSeries(y)
-    assert all(signal_analyzer.time_since_last_peak(0) == expected)
+    assert all(signal_analyzer.time_since_last_peak(0, pad=pad) == expected)
 
 
 @pytest.mark.parametrize(
-    "signal_fixture, expected",
+    "signal_fixture, pad, expected",
     [
         (
             "sin_squared",
+            True,
+            [4, 3, 2, 1, 0, 7, 6, 5, 4, 3, 2, 1, 0, 7, 6, 5, 4, 3, 2, 1, 0, -1, -1, -1],
+        ),
+        (
+            "sin_squared",
+            False,
             [4, 3, 2, 1, 0, 7, 6, 5, 4, 3, 2, 1, 0, 7, 6, 5, 4, 3, 2, 1, 0],
         ),
         (
             "x_sin_squared",
+            True,
+            [
+                4,
+                3,
+                2,
+                1,
+                0,
+                5,
+                4,
+                3,
+                2,
+                1,
+                0,
+                5,
+                4,
+                3,
+                2,
+                1,
+                0,
+                5,
+                4,
+                3,
+                2,
+                1,
+                0,
+                5,
+                4,
+                3,
+                2,
+                1,
+                0,
+                5,
+                4,
+                3,
+                2,
+                1,
+                0,
+                -1,
+                -1,
+                -1,
+            ],
+        ),
+        (
+            "x_sin_squared",
+            False,
             [
                 4,
                 3,
@@ -171,8 +294,8 @@ def test_time_since_last_peak(
     ],
 )
 def test_time_until_last_peak(
-    signal_fixture: str, expected: list, request: pytest.FixtureRequest
+    signal_fixture: str, pad: bool, expected: list, request: pytest.FixtureRequest
 ):
     _, y = request.getfixturevalue(signal_fixture)
     signal_analyzer = rogue.TimeSeries(y)
-    assert all(signal_analyzer.time_until_next_peak(0) == expected)
+    assert all(signal_analyzer.time_until_next_peak(0, pad=pad) == expected)

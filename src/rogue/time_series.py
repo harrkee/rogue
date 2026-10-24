@@ -177,58 +177,97 @@ class TimeSeries:
     def kurtosis(self):
         return scipy.stats.kurtosis(self.signal, axis=0)
 
-    def time_until_next_peak(self, threshold: float) -> utils.IntArray1D:
+    def time_until_next_peak(
+        self, threshold: float, pad: bool = True
+    ) -> utils.IntArray1D:
         """Time until next peak above a given threshold for each step in the series.
 
         Returns zero on the day of a peak.
+
+        Parameters
+        ----------
+        threshold
+            Threshold for peaks in units of the significant wave height.
+        pad
+            If True, pad the end of the output with -1 so it has the same length as
+            the time series.
         """
         peak_indices = self.get_peaks(threshold=threshold, index=True)
-        return self.time_until(peak_indices)
+        return self.time_until(peak_indices, pad=pad)
 
-    def time_since_last_peak(self, threshold: float) -> utils.IntArray1D:
+    def time_since_last_peak(
+        self, threshold: float, pad: bool = True
+    ) -> utils.IntArray1D:
         """Time since last peak above a given threshold for each step in the series.
 
         Returns zero on the day of a peak.
+
+        Parameters
+        ----------
+        threshold
+            Threshold for peaks in units of the significant wave height.
+        pad
+            If True, pad the start of the output with -1 so it has the same length as
+            the time series.
         """
         peak_indices = self.get_peaks(threshold=threshold, index=True)
-        return self.time_since(peak_indices)
+        return self.time_since(peak_indices, pad=pad)
 
-    def time_until(self, events: utils.IntArray1D | Sequence[int]) -> utils.IntArray1D:
+    def time_until(
+        self,
+        events: utils.IntArray1D | Sequence[int],
+        pad: bool = True,
+    ) -> utils.IntArray1D:
         """Time until the next of a given list of events, for each point in the series.
 
         Parameters
         ----------
         events
             Indices of events in the time series.
+        pad
+            If True, pad the end of the output with -1 so it has the same length as
+            the events array.
         """
         # add a ficticious event at position -1 to start measuring from
         event_indices = np.insert(events, 0, -1)
-        return np.concatenate(
+        tu = np.concatenate(
             [
                 np.arange(event_indices[n] - event_indices[n - 1] - 1, -1, -1)
                 for n in range(1, len(event_indices))
             ]
         )
+        if pad:
+            return np.concatenate(
+                [tu, -1 * np.ones(len(self.signal) - len(tu), dtype=int)]
+            )
+        return tu
 
-    def time_since(self, events: utils.IntArray1D | Sequence[int]) -> utils.IntArray1D:
+    def time_since(
+        self,
+        events: utils.IntArray1D | Sequence[int],
+        pad: bool = True,
+    ) -> utils.IntArray1D:
         """Time since the last of a given list of events, for each point in the series.
 
         Parameters
         ----------
         events
             Indices of events in the time series.
+        pad
+            If True, pad the start of the output with -1 so it has the same length as
+            the events array.
         """
         # add a ficticious event at position n so we measure up to the last time step
         event_indices = np.append(events, len(self.signal))
-        tsle = np.concatenate(
+        ts = np.concatenate(
             [
                 np.arange(0, event_indices[n] - event_indices[n - 1])
                 for n in range(1, len(event_indices))
             ]
         )
-
-        # pad the start with zeroes
-        return np.insert(tsle, 0, np.ones(event_indices[0]) * 100000)
+        if pad:
+            return np.concatenate([np.ones(event_indices[0], dtype=int) * -1, ts])
+        return ts
 
     def get_envelope_wave(
         self, percentile: float, name: str | None = None
