@@ -180,16 +180,12 @@ def real_time_simulation(
     search_window: int,
     filter_cutoff: float,
     threshold: float,
-    _verbose: bool = False,
 ) -> tuple[utils.FloatArray1D, utils.FloatArray1D, utils.TimeArray1D]:
     """Calculate rogue wave warning indicator for a time series"""
     x_data = np.asarray(x)
     time_data = np.asarray(time)
-    if _verbose:
-        warning_signal = []
-    else:
-        warning_signal = np.zeros_like(x_data, dtype=float)
-        max_gradient = np.zeros_like(x_data, dtype=float)
+    warning_signal = np.zeros_like(x_data, dtype=float)
+    max_gradient = np.zeros_like(x_data, dtype=float)
 
     for t_idx in range(potential_window - 1 + search_window - 1, len(time_data)):
         min_eigenvals, _ = min_eigenvalues_in_search_window(
@@ -199,12 +195,9 @@ def real_time_simulation(
             filter_cutoff,
             time_data[: t_idx + 1],
         )
-        # breakpoint()
-        if _verbose:
-            warning_signal.append(min_eigenvals)
-        else:
-            warning_signal[t_idx] = compute_warning_signal(min_eigenvals, threshold)[0]
-            max_gradient[t_idx] = compute_warning_signal(min_eigenvals, threshold)[1]
+
+        warning_signal[t_idx] = compute_warning_signal(min_eigenvals, threshold)[0]
+        max_gradient[t_idx] = compute_warning_signal(min_eigenvals, threshold)[1]
 
     return warning_signal, max_gradient, time_data
 
@@ -277,7 +270,7 @@ def min_eigenvalues_ex_post(
 
 
 def get_indices_of_ve_sign_change(lst):
-    arr = np.array(lst)
+    arr = np.asarray(lst)
     sign_changes = np.where(np.diff(np.sign(arr)) > 0)[0]
     return sign_changes.tolist()
 
