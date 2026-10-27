@@ -84,13 +84,17 @@ class PredictionMetrics:
 
         warning_table.loc[
             (warning_table["first warnings"] == 1)
-            & (warning_table["days before next peak"] > 3 * self.potential_window)
+            & (
+                (warning_table["days before next peak"] > 3 * self.potential_window)
+                | (warning_table["days before next peak"] == -1)
+            )
             & (warning_table["days since last peak"] > 10),
             "false alert",
         ] = 1
         warning_table.loc[
             (warning_table["first warnings"] == 1)
-            & (warning_table["days since last peak"] < 10),
+            & (warning_table["days since last peak"] < 10)
+            & (warning_table["days since last peak"] != -1),
             "late alert",
         ] = 1
 
@@ -107,8 +111,11 @@ class PredictionMetrics:
                         > 3 * self.potential_window
                     )
                     | (
-                        warning_table.loc[peak - 1, "days since last peak"]
-                        < self.potential_window
+                        (
+                            warning_table.loc[peak - 1, "days since last peak"]
+                            < self.potential_window
+                        )
+                        & (warning_table.loc[peak - 1, "days since last peak"] != -1)
                     )
                 ):
                     warning_table.loc[peak, "no alert"] = 1
