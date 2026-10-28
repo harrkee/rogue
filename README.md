@@ -2,6 +2,8 @@
 
 Install for normal use with ```pip install .```
 
+Install for normal use in a separate repo with ```pip install git+https://github.com/harrkee/rogue```
+
 To contribute, install with: ```pip install -e .```
 
 If contributing, install pre-commit hooks with: ```pre-commit install```
