@@ -89,7 +89,7 @@ class PredictionMetrics:
                 | (warning_table["days before next peak"] == -1)
             )
             & (
-                (warning_table["days since last peak"] > 10)
+                (warning_table["days since last peak"] >= 10)
                 | (warning_table["days since last peak"] == -1)
             ),
             "false alert",
