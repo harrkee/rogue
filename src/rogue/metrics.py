@@ -126,3 +126,34 @@ class PredictionMetrics:
                 warning_table.loc[peak, "no alert"] = 1
 
         return warning_table
+
+    def statdict(self) -> dict:
+        """
+        Dictionary of statistics
+        """
+
+        dictionary = {}
+        df = self.df()
+
+        # false alert percentage
+        dictionary["false alert %"] = (
+            df["false alert"].sum() / df["first warnings"].sum()
+        )
+        dictionary["false alerts"] = df["false alert"].sum()
+
+        # detection percentage
+        dictionary["detection %"] = 1 - df["no alert"].sum() / df["peaks"].sum()
+        dictionary["peaks not detected"] = df["no alert"].sum()
+
+        # precision
+        dictionary["precision"] = (
+            1
+            - df[["false alert", "late alert"]].sum().sum() / df["first warnings"].sum()
+        )
+
+        # precision (excl. late signals)
+        dictionary["precision (excl. late)"] = (
+            1 - df["false alert"].sum() / df["first warnings"].sum()
+        )
+
+        return dictionary
