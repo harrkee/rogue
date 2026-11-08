@@ -90,8 +90,8 @@ class PredictionMetrics:
         """
         df = pd.DataFrame(
             columns=[
+                "date",
                 "first signal index",
-                "first signal date",
                 "days before next peak",
                 "days since last peak",
                 "false alert",
@@ -103,9 +103,11 @@ class PredictionMetrics:
             for x in core.get_indices_of_ve_sign_change(self.warning_signal_filtered)
         ]
         df["first signal index"] = first_signal_indices
-        df["first signal date"] = self.time_series.time[first_signal_indices]
+        df["date"] = self.time_series.time[first_signal_indices]
         df["days before next peak"] = self.tunp[first_signal_indices]
         df["days since last peak"] = self.tslp[first_signal_indices]
+
+        # TODO centralise this logic
         df["false alert"] = (
             # signal appears too soon before a peak
             (df["days before next peak"] > 3 * self.potential_window)
@@ -129,14 +131,14 @@ class PredictionMetrics:
         """
         df = pd.DataFrame(
             columns=[
+                "date",
                 "peak index",
-                "peak date",
                 "predicted",
                 "days since last warning",
             ]
         )
         df["peak index"] = self.peak_indices
-        df["peak date"] = self.time_series.time[self.peak_indices]
+        df["date"] = self.time_series.time[self.peak_indices]
         time_since_warning = self.time_series.time_since(
             self.warning_signal_filtered_indices, pad=True
         )
@@ -146,6 +148,16 @@ class PredictionMetrics:
             for p, w in self.peak_to_warning_index_map.items()
         ]
         return df
+
+    def df_new(self) -> pd.DataFrame:
+        """Combined dataframe of peaks and warnings in chronological order."""
+        signal_df = self.signal_df()
+        signal_df.insert(1, "type", "warning signal")
+        peak_df = self.peak_df()
+        peak_df["type"] = "peak"
+
+        df = pd.concat([signal_df, peak_df])
+        return df.sort_values(by="date")
 
     def df(self) -> pd.DataFrame:
         """Return metrics as a dataframe
