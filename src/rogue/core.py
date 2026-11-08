@@ -278,6 +278,10 @@ def get_indices_of_ve_sign_change(lst):
 def warnings_above_threshold(
     warnings: utils.FloatArray1D, threshold: float
 ) -> tuple[utils.FloatArray1D, utils.FloatArray1D]:
+    """Filters out warnings below a threshold.
+
+    For the remaining warnings, a list of when warnings first appear.
+    """
     warnings_filt = np.where(warnings > threshold, warnings, 0)
     first_warning_indices = [
         x + 1 for x in get_indices_of_ve_sign_change(warnings_filt)

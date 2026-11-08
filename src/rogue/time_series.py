@@ -226,7 +226,7 @@ class TimeSeries:
             Indices of events in the time series.
         pad
             If True, pad the end of the output with -1 so it has the same length as
-            the events array.
+            the signal.
         """
         # add a ficticious event at position -1 to start measuring from
         event_indices = np.insert(events, 0, -1)
@@ -255,7 +255,7 @@ class TimeSeries:
             Indices of events in the time series.
         pad
             If True, pad the start of the output with -1 so it has the same length as
-            the events array.
+            the signal.
         """
         # add a ficticious event at position n so we measure up to the last time step
         event_indices = np.append(events, len(self.signal))

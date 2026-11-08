@@ -1,3 +1,6 @@
+from functools import cached_property
+
+import numpy as np
 import pandas as pd
 
 from . import core, utils
@@ -27,6 +30,7 @@ class PredictionMetrics:
         peak_threshold: float,
         warning_threshold: float,
         potential_window: int,
+        search_window: int,
     ):
         self.time_series = time_series
         self.warning_signal = warning_signal
@@ -41,8 +45,107 @@ class PredictionMetrics:
         (self.warning_signal_filtered, self.first_warnings) = (
             core.warnings_above_threshold(warning_signal, warning_threshold)
         )
+        # incides where the warning signal is non zero, and above threshold
+        self.warning_signal_filtered_indices = np.asarray(
+            [i for i, ws in enumerate(self.warning_signal_filtered) if ws > 0],
+            dtype=int,
+        )
 
         self.potential_window = potential_window
+        self.search_window = search_window
+
+    @cached_property
+    def peak_to_warning_index_map(self):
+        """Assign warning signals to peaks in the time series.
+
+        Return a map {peak index: [list of warning signal indices]}
+        """
+        peak2warning_map = {}
+        prev_peak_index = -1
+        for peak_index in self.peak_indices:
+            peak2warning_map[int(peak_index)] = self.warning_signal_filtered_indices[
+                # less that 3 windows before the peak
+                (
+                    self.warning_signal_filtered_indices - peak_index
+                    > -3 * self.potential_window
+                )
+                # ... but more than 1 window away from previous peak
+                & (
+                    self.warning_signal_filtered_indices - prev_peak_index
+                    > self.potential_window
+                )
+                # and up to one search window after the peak
+                & (
+                    self.warning_signal_filtered_indices - peak_index
+                    < self.search_window
+                )
+            ]
+            prev_peak_index = peak_index
+        return peak2warning_map
+
+    def signal_df(self) -> pd.DataFrame:
+        """Dataframe of first signal appearances.
+
+        Tabulates properties of points where warning signals first appear.
+        """
+        df = pd.DataFrame(
+            columns=[
+                "first signal index",
+                "first signal date",
+                "days before next peak",
+                "days since last peak",
+                "false alert",
+                "late alert",
+            ]
+        )
+        first_signal_indices = [
+            x + 1
+            for x in core.get_indices_of_ve_sign_change(self.warning_signal_filtered)
+        ]
+        df["first signal index"] = first_signal_indices
+        df["first signal date"] = self.time_series.time[first_signal_indices]
+        df["days before next peak"] = self.tunp[first_signal_indices]
+        df["days since last peak"] = self.tslp[first_signal_indices]
+        df["false alert"] = (
+            # signal appears too soon before a peak
+            (df["days before next peak"] > 3 * self.potential_window)
+            | df["days before next peak"]
+            == -1
+        ) & (
+            # signal appears too long after a peak
+            (df["days since last peak"] >= self.search_window)
+            | df["days since last peak"]
+            == -1
+        )
+        df["late alert"] = (df["days since last peak"] < self.search_window) & (
+            df["days since last peak"] != -1
+        )
+        return df
+
+    def peak_df(self) -> pd.DataFrame:
+        """Dataframe of peaks in the time series.
+
+        Tabulates properties of peaks in the time series.
+        """
+        df = pd.DataFrame(
+            columns=[
+                "peak index",
+                "peak date",
+                "predicted",
+                "days since last warning",
+            ]
+        )
+        df["peak index"] = self.peak_indices
+        df["peak date"] = self.time_series.time[self.peak_indices]
+        time_since_warning = self.time_series.time_since(
+            self.warning_signal_filtered_indices, pad=True
+        )
+        df["days since last warning"] = time_since_warning[self.peak_indices]
+        df["predicted"] = [
+            (w[0] < p if len(w) > 0 else False)
+            for p, w in self.peak_to_warning_index_map.items()
+        ]
+        return df
 
     def df(self) -> pd.DataFrame:
         """Return metrics as a dataframe
@@ -89,14 +192,14 @@ class PredictionMetrics:
                 | (warning_table["days before next peak"] == -1)
             )
             & (
-                (warning_table["days since last peak"] >= 10)
+                (warning_table["days since last peak"] >= self.search_window)
                 | (warning_table["days since last peak"] == -1)
             ),
             "false alert",
         ] = 1
         warning_table.loc[
             (warning_table["first warnings"] == 1)
-            & (warning_table["days since last peak"] < 10)
+            & (warning_table["days since last peak"] < self.search_window)
             & (warning_table["days since last peak"] != -1),
             "late alert",
         ] = 1
