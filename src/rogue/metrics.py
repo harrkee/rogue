@@ -242,13 +242,18 @@ class PredictionMetrics:
 
         return warning_table
 
-    def statdict(self) -> dict:
+    def statdict(self, L, filter=False) -> dict:
         """
         Dictionary of statistics
         """
 
         dictionary = {}
         df = self.df()
+
+        if filter:
+            # if filter is on, only calculate statistics for results
+            # more than 3 windows from the start of the dataset
+            df = df[df["date index"] > 3 * L]
 
         # false alert percentage
         dictionary["false alert %"] = (
