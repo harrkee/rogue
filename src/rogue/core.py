@@ -1,7 +1,6 @@
 from typing import overload
 
 import numpy as np
-import numpy.typing as npt
 import pandas as pd
 import scipy.signal
 from scipy.linalg import eigh_tridiagonal
@@ -10,8 +9,8 @@ from . import utils
 
 
 def get_envelope_wave(
-    signal: utils.NumArray1D, percentile: float, _legacy: bool = True
-) -> utils.FloatArray1D:
+    signal: utils.NumArray, percentile: float, _legacy: bool = True
+) -> utils.FloatArray:
     """Compute the envelope wave of a signal after discarding small Fourier components.
 
     First smooths the input by performing a fast fourier transform of the signal and
@@ -28,7 +27,6 @@ def get_envelope_wave(
 
     Returns:
     ---------
-    npt.NDArray
         The envelope wave of the signal.
     """
     signal_ = np.asarray(signal)
@@ -54,17 +52,14 @@ def get_envelope_wave(
 
     filtered_signal = np.real(np.fft.ifft(fourier_coeffs)) * 2 * n
 
-    # envelopew = np.abs(scipy.signal.hilbert(filtered_signal))
-
     # Use hilbert transform to get the envelop wave. Take the second half to undo the
     # mirroring
     return np.abs(scipy.signal.hilbert(filtered_signal))[n:]
-    # return np.abs(envelopew[n:])
 
 
 def anderson_solver(
-    u: utils.NumArray1D, dt: float = 1
-) -> tuple[utils.FloatArray1D, utils.FloatArray2D]:
+    u: utils.NumArray, dt: float = 1
+) -> tuple[utils.FloatArray, utils.FloatArray]:
     """Solve the 1D stationary Schrodinger equation for a given potential.
 
     Parameters
@@ -76,46 +71,43 @@ def anderson_solver(
 
     Returns
     -------
-    tuple[npt.NDArray, npt.NDArray]
         List of eigenvalues, and the eigenvector matrix. Sorted in ascending order.
     """
     n = len(u)
-    # B = np.ones(n-1)
     vals, vecs = eigh_tridiagonal(1 / (dt**2) + u, -0.5 * np.ones(n - 1) / (dt**2))
-
     idx = vals.argsort()
     return vals[idx], vecs[:, idx]
 
 
 @overload
 def min_eigenvalues_in_search_window(
-    x: utils.NumArray1D,
+    x: utils.NumArray,
     potential_window: int,
     search_window: int,
     filter_cutoff: float,
     time: None = None,
-) -> utils.FloatArray1D:
+) -> utils.FloatArray:
     pass
 
 
 @overload
 def min_eigenvalues_in_search_window(
-    x: utils.NumArray1D,
+    x: utils.NumArray,
     potential_window: int,
     search_window: int,
     filter_cutoff: float,
-    time: utils.TimeArray1D,
-) -> tuple[utils.FloatArray1D, utils.TimeArray1D]:
+    time: utils.TimeArray,
+) -> tuple[utils.FloatArray, utils.TimeArray]:
     pass
 
 
 def min_eigenvalues_in_search_window(
-    x: utils.NumArray1D,
+    x: utils.NumArray,
     potential_window: int,
     search_window: int,
     filter_cutoff: float,
-    time: utils.TimeArray1D | None = None,
-) -> tuple[utils.FloatArray1D, utils.TimeArray1D] | utils.FloatArray1D:
+    time: utils.TimeArray | None = None,
+) -> tuple[utils.FloatArray, utils.TimeArray] | utils.FloatArray:
     """Calculate min eigenvalues in a window, backwards from the last point in a series.
 
     Parameters
@@ -150,11 +142,9 @@ def min_eigenvalues_in_search_window(
     # for search_window=10: currentday-9, currentday-8, ... currentday
     for d in range(n - search_window, n):
         signal_in_window = envelope_wave[d - (potential_window - 1) : d + 1]
-        # breakpoint()
         # VIX isn't negative but leave abs in, needs to be there in general and series
         # with -ve values could be used (term is |psi|^2psi)
         evals, _ = anderson_solver(-(np.abs(signal_in_window) ** 2))
-        # min_evals.append(np.min(evals))
         min_evals.append(evals[0])
 
     min_evals = np.asarray(min_evals)
@@ -165,23 +155,59 @@ def min_eigenvalues_in_search_window(
 
 
 def compute_warning_signal(
-    eigenvalues: utils.FloatArray1D,
+    eigenvalues: utils.FloatArray,
     threshold: float,
 ) -> tuple[float, float]:
-    """Compute rogue wave warning signal given a list of minimum eigenvalues."""
+    """Compute rogue wave warning signal given a list of minimum eigenvalues.
+
+    Parameters
+    ----------
+    eigenvalues
+        List of eigenvalues for which the warning signal is computed.
+    threshold
+        Threshold above which the eigenvalue gradient counts towards the warning signal.
+
+    Returns
+    -------
+        The warnings signal, and the maximum eigenvalue gradient.
+    """
     gradient = np.gradient(np.abs(eigenvalues))
     return len(gradient[gradient > threshold]) * np.max(gradient), np.max(gradient)
 
 
 def real_time_simulation(
-    x: utils.NumArray1D | pd.Series,
-    time: utils.TimeArray1D | pd.Series,
+    x: utils.NumArray | pd.Series,
+    time: utils.TimeArray | pd.Series,
     potential_window: int,
     search_window: int,
     filter_cutoff: float,
     threshold: float,
-) -> tuple[utils.FloatArray1D, utils.FloatArray1D, utils.TimeArray1D]:
-    """Calculate rogue wave warning indicator for a time series"""
+) -> tuple[utils.FloatArray, utils.FloatArray, utils.TimeArray]:
+    """Calculate rogue wave warning indicator for a time series.
+
+    Parameters
+    ----------
+    x
+        Raw time series data
+    time
+        Time stamps corresponding to the input time series.
+    potential_window
+        Length of data from which to extract the potential. Counts backwards from most
+        recent data point.
+    search_window
+        Number of days to search backwards and calculate eigenvalues. Includes most
+        recent day.
+    filter_cutoff
+        Percentile cutoff for the envelope wave.
+    threshold
+        Threshold above which eigenvalue gradients are used to compute the warning
+        signal.
+
+    Returns
+    -------
+        The rogue wave warning signal; the maximum gradient in every search window used
+        to calculate the warning signal; time stamps corresponding to the output data.
+    """
     x_data = np.asarray(x)
     time_data = np.asarray(time)
     warning_signal = np.zeros_like(x_data, dtype=float)
@@ -196,35 +222,38 @@ def real_time_simulation(
             time_data[: t_idx + 1],
         )
 
-        warning_signal[t_idx] = compute_warning_signal(min_eigenvals, threshold)[0]
-        max_gradient[t_idx] = compute_warning_signal(min_eigenvals, threshold)[1]
+        ws, max_grad = compute_warning_signal(min_eigenvals, threshold)
+        warning_signal[t_idx] = ws
+        max_gradient[t_idx] = max_grad
 
+    # TODO: output arrays currently have the same length as the input, with the start
+    # padded by zeroes... is this definitely what we want?
     return warning_signal, max_gradient, time_data
 
 
 @overload
 def min_eigenvalues_ex_post(
-    x: utils.NumArray1D | pd.Series,
+    x: utils.NumArray | pd.Series,
     potential_window: int,
-    time: utils.TimeArray1D,
-) -> tuple[utils.FloatArray1D, utils.FloatArray1D, utils.TimeArray1D]: ...
+    time: utils.TimeArray,
+) -> tuple[utils.FloatArray, utils.FloatArray, utils.TimeArray]: ...
 
 
 @overload
 def min_eigenvalues_ex_post(
-    x: utils.NumArray1D | pd.Series,
+    x: utils.NumArray | pd.Series,
     potential_window: int,
     time: None = None,
-) -> tuple[utils.FloatArray1D, utils.FloatArray1D]: ...
+) -> tuple[utils.FloatArray, utils.FloatArray]: ...
 
 
 def min_eigenvalues_ex_post(
-    x: utils.NumArray1D | pd.Series,
+    x: utils.NumArray | pd.Series,
     potential_window: int,
-    time: npt.ArrayLike | None = None,
+    time: utils.TimeArray | pd.Series | None = None,
 ) -> (
-    tuple[npt.NDArray, npt.NDArray, npt.NDArray]
-    | tuple[utils.FloatArray1D, utils.FloatArray1D]
+    tuple[utils.FloatArray, utils.FloatArray, utils.TimeArray]
+    | tuple[utils.FloatArray, utils.FloatArray]
 ):
     """Calculate the minimum eigenvalues for a pre-processed envelope wave
 
@@ -276,8 +305,8 @@ def get_indices_of_ve_sign_change(lst):
 
 
 def warnings_above_threshold(
-    warnings: utils.FloatArray1D, threshold: float
-) -> tuple[utils.FloatArray1D, utils.FloatArray1D]:
+    warnings: utils.FloatArray, threshold: float
+) -> tuple[utils.FloatArray, utils.FloatArray]:
     """Filters out warnings below a threshold.
 
     For the remaining warnings, a list of when warnings first appear.

@@ -1,3 +1,8 @@
+"""Helper functions for plotting with plotly.
+
+Mostly TODO
+"""
+
 import plotly.graph_objects as go
 
 from . import utils
@@ -35,7 +40,7 @@ def plot_time_series(
 
 
 def plot_peaks(
-    peaks: utils.IntArray1D | utils.TimeArray1D, fig: go.Figure, **vline_kwargs
+    peaks: utils.IntArray | utils.TimeArray, fig: go.Figure, **vline_kwargs
 ) -> go.Figure:
     for p in peaks:
         fig.add_vline(p, **vline_kwargs)

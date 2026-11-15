@@ -16,17 +16,22 @@ class PredictionMetrics:
         Time series for which the warning signal is compared. Peaks in this time series
         should be predicted by the warning signal.
     warning_signal
-        Peak warning indicated. Unfiltered.
+        Peak warning indicator. Unfiltered.
     peak_threshold
         Threshold for peaks in units of the significant wave height.
     warning_threshold
         Threshold for the warning signal.
+    potential_window
+        Length of data from which the potential was extracted to compute the warning
+        signal.
+    search_window
+        Number of days used for searching backwards to compute the warning signal.
     """
 
     def __init__(
         self,
         time_series: TimeSeries,
-        warning_signal: utils.FloatArray1D,
+        warning_signal: utils.FloatArray,
         peak_threshold: float,
         warning_threshold: float,
         potential_window: int,

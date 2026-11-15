@@ -28,8 +28,8 @@ class TimeSeries:
 
     def __init__(
         self,
-        signal: utils.NumArray1D | Sequence[float | int] | pd.Series,
-        time: utils.TimeArray1D
+        signal: utils.NumArray | Sequence[float | int] | pd.Series,
+        time: utils.TimeArray
         | Sequence[float | int | np.datetime64 | datetime]
         | pd.Series
         | None = None,
@@ -74,7 +74,7 @@ class TimeSeries:
         self.all_peaks = self.time[self._all_peaks_idx]
 
     @cached_property
-    def sorted_heights(self) -> utils.NumArray1D:
+    def sorted_heights(self) -> utils.NumArray:
         """Peak prominences sorted in ascending order."""
         # Sort prominences so top third can be found
         heights = self.properties["prominences"].copy()
@@ -94,16 +94,16 @@ class TimeSeries:
         return np.mean(self.sorted_heights[-(len(self.sorted_heights) // 3) :])
 
     @overload
-    def get_peaks(self, threshold: float, index: bool = True) -> utils.IntArray1D:
+    def get_peaks(self, threshold: float, index: bool = True) -> utils.IntArray:
         pass
 
     @overload
-    def get_peaks(self, threshold: float, index: bool = False) -> utils.TimeArray1D:
+    def get_peaks(self, threshold: float, index: bool = False) -> utils.TimeArray:
         pass
 
     def get_peaks(
         self, threshold: float, index: bool = True
-    ) -> utils.IntArray1D | utils.TimeArray1D:
+    ) -> utils.IntArray | utils.TimeArray:
         """Get positions of peaks that exceed a given threshold.
 
         Parameters
@@ -125,7 +125,7 @@ class TimeSeries:
             self.properties["prominences"] > threshold * self.significant_wave_height
         ]
 
-    def get_peak_prominences(self, threshold: float) -> utils.NumArray1D:
+    def get_peak_prominences(self, threshold: float) -> utils.NumArray:
         """Get the prominence of all peaks that exceed a given threshold.
 
         Parameters
@@ -179,7 +179,7 @@ class TimeSeries:
 
     def time_until_next_peak(
         self, threshold: float, pad: bool = True
-    ) -> utils.IntArray1D:
+    ) -> utils.IntArray:
         """Time until next peak above a given threshold for each step in the series.
 
         Returns zero on the day of a peak.
@@ -197,7 +197,7 @@ class TimeSeries:
 
     def time_since_last_peak(
         self, threshold: float, pad: bool = True
-    ) -> utils.IntArray1D:
+    ) -> utils.IntArray:
         """Time since last peak above a given threshold for each step in the series.
 
         Returns zero on the day of a peak.
@@ -215,9 +215,9 @@ class TimeSeries:
 
     def time_until(
         self,
-        events: utils.IntArray1D | Sequence[int],
+        events: utils.IntArray | Sequence[int],
         pad: bool = True,
-    ) -> utils.IntArray1D:
+    ) -> utils.IntArray:
         """Time until the next of a given list of events, for each point in the series.
 
         Parameters
@@ -244,9 +244,9 @@ class TimeSeries:
 
     def time_since(
         self,
-        events: utils.IntArray1D | Sequence[int],
+        events: utils.IntArray | Sequence[int],
         pad: bool = True,
-    ) -> utils.IntArray1D:
+    ) -> utils.IntArray:
         """Time since the last of a given list of events, for each point in the series.
 
         Parameters
