@@ -88,6 +88,22 @@ class PredictionMetrics:
             prev_peak_index = peak_index
         return peak2warning_map
 
+    def warning_to_peak_index_map(self):
+        """Assign peaks to warning signals.
+
+        Return a map {warning index: peak index}.
+
+        TODO: not yet tested!
+        """
+        peak2warning_map = self.peak_to_warning_index_map()
+        warning2peak_map = {}
+        for peak_index, warning_indices in peak2warning_map.items():
+            for w_idx in warning_indices:
+                if w_idx in warning2peak_map:
+                    raise RuntimeError("panic ", w_idx)
+                warning2peak_map[w_idx] = peak_index
+        return warning2peak_map
+
     def signal_df(self) -> pd.DataFrame:
         """Dataframe of first signal appearances.
 
