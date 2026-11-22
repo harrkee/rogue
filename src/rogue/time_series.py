@@ -86,10 +86,10 @@ class TimeSeries:
         return self.sorted_heights.mean()
 
     @cached_property
-    def significant_wave_height(self) -> float:
-        """The significant wave height of the signal.
+    def significant_wave_prominence(self) -> float:
+        """The significant wave prominence of the signal.
 
-        Computes the average of the top third largest wave heights.
+        Computes the average of the top third largest wave prominences.
         """
         return np.mean(self.sorted_heights[-(len(self.sorted_heights) // 3) :])
 
@@ -109,7 +109,7 @@ class TimeSeries:
         Parameters
         ----------
         threshold
-            Threshold for peaks in units of the significant wave height.
+            Threshold for peaks in units of the significant wave prominence.
         index
             If True, return the peak positions as indices in the time series.
             If False (default), returns positions using the time stamps given in
@@ -118,11 +118,12 @@ class TimeSeries:
         Returns
         -------
         npt.NDArray
-            Positions where the signal exceeds threshold * significant_wave_height.
+            Positions where the signal exceeds threshold * significant_wave_prominence.
         """
         peaks = self._all_peaks_idx if index else self.all_peaks
         return peaks[
-            self.properties["prominences"] > threshold * self.significant_wave_height
+            self.properties["prominences"]
+            > threshold * self.significant_wave_prominence
         ]
 
     def get_peak_prominences(self, threshold: float) -> utils.NumArray:
@@ -131,15 +132,16 @@ class TimeSeries:
         Parameters
         ----------
         threshold
-            Threshold for peaks in units of the significant wave height.
+            Threshold for peaks in units of the significant wave prominence.
 
         Returns
         -------
         npt.NDArray
-            Peaks in the signal that exceed threshold * significant_wave_height.
+            Peaks in the signal that exceed threshold * significant_wave_prominence.
         """
         return self.properties["prominences"][
-            self.properties["prominences"] > threshold * self.significant_wave_height
+            self.properties["prominences"]
+            > threshold * self.significant_wave_prominence
         ]
 
     @overload
@@ -205,7 +207,7 @@ class TimeSeries:
         Parameters
         ----------
         threshold
-            Threshold for peaks in units of the significant wave height.
+            Threshold for peaks in units of the significant wave prominence.
         pad
             If True, pad the start of the output with -1 so it has the same length as
             the time series.

@@ -28,13 +28,13 @@ def x_sin_squared():
     "signal_fixture, expected",
     [("sin_squared", 1), ("x_sin_squared", 14.557014)],
 )
-def test_significant_wave_height(
+def test_significant_wave_prominence(
     signal_fixture: str, expected: float, request: pytest.FixtureRequest
 ):
     """SWH is the average of the top third of peak prominences."""
     _, y = request.getfixturevalue(signal_fixture)
     sa = rogue.TimeSeries(y)
-    assert sa.significant_wave_height == pytest.approx(expected)
+    assert sa.significant_wave_prominence == pytest.approx(expected)
 
 
 @pytest.mark.parametrize(

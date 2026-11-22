@@ -1,8 +1,16 @@
 # Rogue
 
-Install for normal use with ```pip install .```
+Some introduction, point towards tutorials
+
+# Installation
+
+basic install from git repo
 
 Install for normal use in a separate repo with ```pip install git+https://github.com/harrkee/rogue```
+
+# Contributing
+
+instructions for installing developer dependencies, precommit etc.
 
 To contribute, install with: ```pip install -e .```
 
