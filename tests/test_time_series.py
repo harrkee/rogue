@@ -1,3 +1,5 @@
+"""Tests the TimeSeries class."""
+
 import numpy as np
 import pytest
 

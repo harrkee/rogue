@@ -88,20 +88,22 @@ class PredictionMetrics:
             prev_peak_index = peak_index
         return peak2warning_map
 
+    @cached_property
     def warning_to_peak_index_map(self):
         """Assign peaks to warning signals.
 
         Return a map {warning index: peak index}.
-
-        TODO: not yet tested!
         """
-        peak2warning_map = self.peak_to_warning_index_map()
+        peak2warning_map = self.peak_to_warning_index_map
         warning2peak_map = {}
         for peak_index, warning_indices in peak2warning_map.items():
             for w_idx in warning_indices:
                 if w_idx in warning2peak_map:
-                    raise RuntimeError("panic ", w_idx)
-                warning2peak_map[w_idx] = peak_index
+                    raise RuntimeError(
+                        f"Warning signal at index {w_idx} has been mapped to more "
+                        "than one peak"
+                    )
+                warning2peak_map[int(w_idx)] = peak_index
         return warning2peak_map
 
     def signal_df(self) -> pd.DataFrame:
@@ -127,18 +129,8 @@ class PredictionMetrics:
         df["date"] = self.time_series.time[first_signal_indices]
         df["days before next peak"] = self.tunp[first_signal_indices]
         df["days since last peak"] = self.tslp[first_signal_indices]
-
-        # TODO centralise this logic
-        df["false alert"] = (
-            # signal appears too soon before a peak
-            (df["days before next peak"] > 3 * self.potential_window)
-            | df["days before next peak"]
-            == -1
-        ) & (
-            # signal appears too long after a peak
-            (df["days since last peak"] >= self.search_window)
-            | df["days since last peak"]
-            == -1
+        df["false alert"] = ~df["first signal index"].isin(
+            self.warning_to_peak_index_map
         )
         df["late alert"] = (df["days since last peak"] < self.search_window) & (
             df["days since last peak"] != -1

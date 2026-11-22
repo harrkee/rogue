@@ -1,3 +1,5 @@
+"""Tests rogue against the original implementation written for manuscript."""
+
 from pathlib import Path
 
 import numpy as np
