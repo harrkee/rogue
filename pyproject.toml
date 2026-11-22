@@ -1,14 +1,25 @@
 [project]
 name = "rogue"
-version = "0.0.1"
+dynamic = ["version"]
 requires-python = ">=3.10"
 dependencies = [
     "pandas",
-    "numpy",
     "scipy",
-    "matplotlib",
-    "ruff",
     "plotly",
+]
+
+[build-system]
+requires = ["setuptools>=64", "setuptools-scm>=8"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools_scm]
+version_scheme = "guess-next-dev"
+local_scheme = "node-and-date"
+
+[project.optional-dependencies]
+dev = [
+    "pytest",
+    "ruff",
     "pre-commit",
 ]
 
