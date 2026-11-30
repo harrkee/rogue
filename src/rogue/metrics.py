@@ -36,16 +36,29 @@ class PredictionMetrics:
         warning_threshold: float,
         potential_window: int,
         search_window: int,
+        secondary_peak_threshold: float,
+        two_tier: bool = False,
     ):
         self.time_series = time_series
         self.warning_signal = warning_signal
+        self.two_tier = two_tier
 
         self.peak_indices = self.time_series.get_peaks(
             threshold=peak_threshold, index=True
         )
+        self.secondary_peak_indices = self.time_series.get_peaks(
+            threshold=secondary_peak_threshold, index=True
+        )
 
         self.tslp = self.time_series.time_since_last_peak(peak_threshold, pad=True)
         self.tunp = self.time_series.time_until_next_peak(peak_threshold, pad=True)
+
+        self.sec_tslp = self.time_series.time_since_last_peak(
+            secondary_peak_threshold, pad=True
+        )
+        self.sec_tunp = self.time_series.time_until_next_peak(
+            secondary_peak_threshold, pad=True
+        )
 
         (self.warning_signal_filtered, self.first_warnings) = (
             core.warnings_above_threshold(warning_signal, warning_threshold)
@@ -199,6 +212,13 @@ class PredictionMetrics:
 
         warning_table["days before next peak"] = self.tunp[warning_table.index]
         warning_table["days since last peak"] = self.tslp[warning_table.index]
+        if self.two_tier == True:
+            warning_table["days before next secondary peak"] = self.sec_tunp[
+                warning_table.index
+            ]
+            warning_table["days since last secondary peak"] = self.sec_tslp[
+                warning_table.index
+            ]
         warning_table["date"] = self.time_series.time[warning_table.index]
 
         warnings_filt_no_peaks = self.warning_signal_filtered.copy()
@@ -252,6 +272,23 @@ class PredictionMetrics:
             else:
                 warning_table.loc[peak, "no alert"] = 1
 
+        if self.two_tier == True:
+            warning_table.loc[
+                (warning_table["false alert"] == 1)
+                & (
+                    warning_table["days before next secondary peak"]
+                    <= 3 * self.potential_window
+                )
+                & (warning_table["days before next secondary peak"] != -1),
+                "secondary alert",
+            ] = 1
+            warning_table.loc[
+                (warning_table["false alert"] == 1)
+                & (warning_table["days since last secondary peak"] < 10)
+                & (warning_table["days since last secondary peak"] != -1),
+                "secondary alert (late)",
+            ] = 1
+
         return warning_table
 
     def statdict(self, L, filter=False) -> dict:
@@ -271,6 +308,7 @@ class PredictionMetrics:
         dictionary["false alert %"] = (
             df["false alert"].sum() / df["first warnings"].sum()
         )
+
         dictionary["false alerts"] = df["false alert"].sum()
 
         # detection percentage
@@ -288,4 +326,24 @@ class PredictionMetrics:
             1 - df["false alert"].sum() / df["first warnings"].sum()
         )
 
+        if self.two_tier == True:
+            # false alert percentage (excl. secondary alerts)
+            dictionary["false alert (excl. secondary) %"] = (
+                df["false alert"].sum() - df["secondary alert"].sum()
+            ) / df["first warnings"].sum()
+            # precision (excl. secondary alerts)
+            dictionary["precision (excl. secondary)"] = (
+                1
+                - (
+                    df[["false alert", "late alert"]].sum().sum()
+                    - df["secondary alert"].sum()
+                )
+                / df["first warnings"].sum()
+            )
+            # precision (excl. secondary alerts and late alerts)
+            dictionary["precision (excl. late and secondary)"] = (
+                1
+                - (df["false alert"].sum() - df["secondary alert"].sum())
+                / df["first warnings"].sum()
+            )
         return dictionary

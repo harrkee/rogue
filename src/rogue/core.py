@@ -139,6 +139,7 @@ def min_eigenvalues_in_search_window(
     n = len(envelope_wave)
 
     min_evals = []
+    all_evals = []
     # for search_window=10: currentday-9, currentday-8, ... currentday
     for d in range(n - search_window, n):
         signal_in_window = envelope_wave[d - (potential_window - 1) : d + 1]
@@ -146,6 +147,58 @@ def min_eigenvalues_in_search_window(
         # with -ve values could be used (term is |psi|^2psi)
         evals, _ = anderson_solver(-(np.abs(signal_in_window) ** 2))
         min_evals.append(evals[0])
+        all_evals.append(evals)
+
+    min_evals = np.asarray(min_evals)
+
+    if time is not None:
+        return min_evals, time_data[-search_window + 1 :]
+    return min_evals
+
+
+def max_env_squared_in_search_window(
+    x: utils.NumArray,
+    potential_window: int,
+    search_window: int,
+    filter_cutoff: float,
+    time: utils.TimeArray | None = None,
+) -> tuple[utils.FloatArray, utils.TimeArray] | utils.FloatArray:
+    """Calculate min eigenvalues in a window, backwards from the last point in a series.
+
+    Parameters
+    ----------
+    x
+        Raw time series data
+    potential_window
+        Length of data from which to extract the potential. Counts backwards from most
+        recent data point.
+    search_window
+        Number of days to search backwards and calculate eigenvalues. Includes most
+        recent day.
+    filter_cutoff
+        percentile cutoff for envelope wave
+    time
+        Optional sequence of time stamps corresponding to the input time series. If
+        defined, a truncated sequence is returned showing the dates corresponding to the
+        output eigenvalues.
+
+    Returns
+    -------
+        Array of length search_window with minimum eigenvalues for each day.
+    """
+    x_data = np.asarray(x)
+    if time is not None and len(time_data := np.asarray(time)) != len(x_data):
+        raise ValueError("x and time must have the same length")
+
+    envelope_wave = get_envelope_wave(x, filter_cutoff)
+    n = len(envelope_wave)
+
+    min_evals = []
+    # for search_window=10: currentday-9, currentday-8, ... currentday
+    for d in range(n - search_window, n):
+        signal_in_window = envelope_wave[d - (potential_window - 1) : d + 1]
+        # make negative to compare to eigenvalues
+        min_evals.append(-np.max(signal_in_window**2))
 
     min_evals = np.asarray(min_evals)
 
@@ -182,6 +235,8 @@ def real_time_simulation(
     search_window: int,
     filter_cutoff: float,
     threshold: float,
+    anderson: bool = True,
+    verbose: bool = False,
 ) -> tuple[utils.FloatArray, utils.FloatArray, utils.TimeArray]:
     """Calculate rogue wave warning indicator for a time series.
 
@@ -202,6 +257,11 @@ def real_time_simulation(
     threshold
         Threshold above which eigenvalue gradients are used to compute the warning
         signal.
+    anderson
+        Bool to use the anderson method vs the max of the envelope wave, squared.
+    verbose
+        Bool to return all eigenvalues in the search window used to caluclate the
+        warning indicator.
 
     Returns
     -------
@@ -212,23 +272,43 @@ def real_time_simulation(
     time_data = np.asarray(time)
     warning_signal = np.zeros_like(x_data, dtype=float)
     max_gradient = np.zeros_like(x_data, dtype=float)
+    all_evals = np.zeros((len(x_data), search_window), dtype=float)
 
-    for t_idx in range(potential_window - 1 + search_window - 1, len(time_data)):
-        min_eigenvals, _ = min_eigenvalues_in_search_window(
-            x_data[: t_idx + 1],
-            potential_window,
-            search_window,
-            filter_cutoff,
-            time_data[: t_idx + 1],
-        )
+    if anderson:
+        for t_idx in range(potential_window - 1 + search_window - 1, len(time_data)):
+            min_eigenvals, _ = min_eigenvalues_in_search_window(
+                x_data[: t_idx + 1],
+                potential_window,
+                search_window,
+                filter_cutoff,
+                time_data[: t_idx + 1],
+            )
 
-        ws, max_grad = compute_warning_signal(min_eigenvals, threshold)
-        warning_signal[t_idx] = ws
-        max_gradient[t_idx] = max_grad
+            ws, max_grad = compute_warning_signal(min_eigenvals, threshold)
+            warning_signal[t_idx] = ws
+            max_gradient[t_idx] = max_grad
+            all_evals[t_idx] = min_eigenvals
+    else:
+        for t_idx in range(potential_window - 1 + search_window - 1, len(time_data)):
+            min_eigenvals, _ = max_env_squared_in_search_window(
+                x_data[: t_idx + 1],
+                potential_window,
+                search_window,
+                filter_cutoff,
+                time_data[: t_idx + 1],
+            )
+
+            ws, max_grad = compute_warning_signal(min_eigenvals, threshold)
+            warning_signal[t_idx] = ws
+            max_gradient[t_idx] = max_grad
+            all_evals[t_idx] = min_eigenvals
 
     # TODO: output arrays currently have the same length as the input, with the start
     # padded by zeroes... is this definitely what we want?
-    return warning_signal, max_gradient, time_data
+    if verbose:
+        return warning_signal, max_gradient, all_evals, time_data
+    else:
+        return warning_signal, max_gradient, time_data
 
 
 @overload
