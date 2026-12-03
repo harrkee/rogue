@@ -326,6 +326,14 @@ class PredictionMetrics:
             1 - df["false alert"].sum() / df["first warnings"].sum()
         )
 
+        # mean time signal appears before peak
+        dictionary["mean warning time"] = df.loc[
+            (df["first warnings"] == 1)
+            & (df["late alert"] != 1)
+            & (df["false alert"] != 1),
+            "days before next peak",
+        ].mean()
+
         if self.two_tier == True:
             # false alert percentage (excl. secondary alerts)
             dictionary["false alert (excl. secondary) %"] = (
