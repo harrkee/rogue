@@ -1,6 +1,6 @@
 # Rogue
 
-Rogue comprises a set of tools used to indentify and warn of oncoming extreme peaks in implied volatility time series [1]. The files ex_post_tutorial.ipynb, peaks_tutorial.ipynb, and real_time_tutorial.ipynb demostrate the application of its core functions.
+Rogue comprises a set of tools used to identify and warn of oncoming extreme peaks in implied volatility time series [1]. The files ex_post_tutorial.ipynb, peaks_tutorial.ipynb, and real_time_tutorial.ipynb demostrate the application of its core functions.
 
 [1] Hayward, R., Lennon, O., & Biancalana, F. (2026). Real-time identification of the onset of financial rogue waves. arXiv preprint arXiv:2606.31475.
 
