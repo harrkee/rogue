@@ -6,6 +6,7 @@ dependencies = [
     "pandas",
     "scipy",
     "plotly",
+    "kaleido",
 ]
 
 [build-system]
