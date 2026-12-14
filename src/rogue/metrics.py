@@ -175,7 +175,7 @@ class PredictionMetrics:
         ]
         return df
 
-    def df_new(self) -> pd.DataFrame:
+    def df_combined(self) -> pd.DataFrame:
         """Combined dataframe of peaks and warnings in chronological order."""
         signal_df = self.signal_df()
         signal_df.insert(1, "type", "warning signal")
@@ -185,11 +185,8 @@ class PredictionMetrics:
         df = pd.concat([signal_df, peak_df])
         return df.sort_values(by="date")
 
-    def df(self) -> pd.DataFrame:
-        """Return metrics as a dataframe
-
-        This follows the original methodology
-        """
+    def df_numeric(self) -> pd.DataFrame:
+        """Return metrics as a dataframe, returning all data in numerical format."""
         time_index = pd.Series(self.time_series.time, name="date")
         time_index = time_index.reset_index().set_index("date")
         warning_table = pd.DataFrame(
@@ -203,15 +200,21 @@ class PredictionMetrics:
                 "false alert",
                 "late alert",
                 "no alert",
+                "days since last warning",
             ],
         )
 
         warning_table.loc[self.first_warnings.astype(bool), "first warnings"] = 1
         warning_table.loc[self.peak_indices, "peaks"] = 1
+
+        if self.two_tier == True:
+            warning_table.loc[self.secondary_peak_indices, "secondary peaks"] = 1
+
         warning_table = warning_table.dropna(how="all")
 
         warning_table["days before next peak"] = self.tunp[warning_table.index]
         warning_table["days since last peak"] = self.tslp[warning_table.index]
+
         if self.two_tier == True:
             warning_table["days before next secondary peak"] = self.sec_tunp[
                 warning_table.index
@@ -219,6 +222,7 @@ class PredictionMetrics:
             warning_table["days since last secondary peak"] = self.sec_tslp[
                 warning_table.index
             ]
+
         warning_table["date"] = self.time_series.time[warning_table.index]
 
         warnings_filt_no_peaks = self.warning_signal_filtered.copy()
@@ -289,6 +293,26 @@ class PredictionMetrics:
                 "secondary alert (late)",
             ] = 1
 
+            warning_table = warning_table[
+                [
+                    "date index",
+                    "date",
+                    "first warnings",
+                    "days before next peak",
+                    "days since last peak",
+                    "peaks",
+                    "false alert",
+                    "late alert",
+                    "no alert",
+                    "days since last warning",
+                    "secondary alert",
+                    "secondary alert (late)",
+                    "secondary peaks",
+                    "days before next secondary peak",
+                    "days since last secondary peak",
+                ]
+            ]
+
         return warning_table
 
     def statdict(self, L, filter=False) -> dict:
@@ -297,7 +321,7 @@ class PredictionMetrics:
         """
 
         dictionary = {}
-        df = self.df()
+        df = self.df_numeric()
 
         if filter:
             # if filter is on, only calculate statistics for results
